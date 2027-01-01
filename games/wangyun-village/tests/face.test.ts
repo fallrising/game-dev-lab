@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { PerspectiveCamera, Texture, Vector3, type SkinnedMesh } from 'three';
+import { DoubleSide, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Texture, Vector3, type SkinnedMesh } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { expect, it } from 'vitest';
@@ -39,6 +39,30 @@ it('套用到實際網格，兩階細節共用一張臉，重建人物不會越�
       if (color.getZ(i) > .06 || p.distanceTo(before[i]) * dq.w < .0005) continue;
       moved++;
       worst = Math.max(worst, Math.abs(1 - new Vector3().fromBufferAttribute(normal, i).length()));
+    }
+    if (id === 'water' || id === 'zaopo') {
+      // 從正面朝額角或側面朝白鬢打光線，第一層應為髮殼。單位跟 sculptFace 一樣是瞳距 62mm。
+      const eye = (name: string) => h.body.by.get(name)!.getWorldPosition(new Vector3());
+      const left = eye('eye_l'), right = eye('eye_r'), mm = left.distanceTo(right) / 62;
+      const center = left.lerp(right, .5).sub(new Vector3(dq.x, dq.y, dq.z));
+      const surface = new Mesh(m.geometry, new MeshBasicMaterial({ side: DoubleSide }));
+      const points = id === 'water'
+        ? [-34, -31, -28].map(x => new Vector3(x, 75, 130))
+        : [new Vector3(130, 28, -43), new Vector3(130, 28, -19), new Vector3(130, 34, -41)];
+      const direction = id === 'water' ? new Vector3(0, 0, -1) : new Vector3(-1, 0, 0);
+      for (const point of points) {
+        const origin = point.multiplyScalar(mm).add(center).divideScalar(dq.w);
+        const hits = new Raycaster(origin, direction).intersectObject(surface);
+        expect(Math.floor(color.getZ(hits[0]!.face!.a) * 255 / 16)).toBe(10);
+        expect((hits[1]!.distance - hits[0]!.distance) * dq.w / mm).toBeGreaterThan(.4);
+      }
+      // 檢查上移的頸口不會從下巴前側露出。從正面看到的第一層皮膚必須屬於臉圖集。
+      for (const x of [-7, 2, 7]) for (const y of [-89, -91, -93]) {
+        const origin = new Vector3(x, y, 130).multiplyScalar(mm).add(center).divideScalar(dq.w);
+        const hits = new Raycaster(origin, new Vector3(0, 0, -1)).intersectObject(surface);
+        expect(hits[0]!.uv!.x, id).toBeGreaterThan(.5);
+      }
+      surface.material.dispose();
     }
     expect(moved, id).toBeGreaterThan(80);
     expect(worst, id).toBeLessThan(.02);

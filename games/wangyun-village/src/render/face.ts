@@ -156,10 +156,18 @@ export function sculptFace(m: SkinnedMesh, f: Face, dq: Vector4) {
     if (kind === 0 && uv.getX(i) < .5) {
       const joint = bell(y + 106, 52);
       p.y += 9 * joint;
-      p.z += 2 * joint;
+      p.z -= 2.35 * joint; // 只往內搭，避免頸口從下唇下方穿出。
+    }
+    if (f === portraits.zaopo && kind === 0 && uv.getX(i) >= .5) {
+      // 灶婆婆白鬢與頭巾下的顳骨。鬢角窄於其他人，耳朵以上向內收。
+      p.x -= Math.sign(x) * 2.45 * bell(Math.abs(x) - 69, 21) * bell(y - 31, 25) * bell(z + 34, 36);
     }
     // 額角露出頭皮的小三角位於髮殼回捲處，順額骨內收上緣，避開眉頭。
-    if (kind === 0 && uv.getX(i) >= .5 && y > 34) p.z -= 2 * bell(x, 49) * bell(y - 61, 27);
+    if (kind === 0 && uv.getX(i) >= .5 && y > 34) {
+      p.z -= 2 * bell(x, 49) * bell(y - 61, 27);
+      // 挑水嫂的額頭在頭巾下仍有約 0.3 mm 穿出髮殼。只收額角，髮絲輪廓不變。
+      if (f === portraits.water) p.z -= 2.2 * bell(Math.abs(x) - 31, 32) * bell(y - 75, 23);
+    }
     if (beard) {
       // 鬚根隨面部，鬚尖才分開。石敢寬長，鐵匠短窄，掌櫃留一抹翹鬚。
       const tip = Math.min(1, Math.max(0, (-y - 118) / 50));
