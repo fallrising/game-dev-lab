@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AIRS } from '../src/score.ts';
 import { DialogueCue, DialogueNode } from '../src/data/schema.ts';
+import { workSound } from '../src/workSounds.ts';
 import { GameAudio } from '../src/audio.ts';
 import { DATA } from './helpers.ts';
 import { DEFAULTS } from '../src/save.ts';
@@ -184,4 +185,93 @@ it('開場只聞彈劍，晴有木杵兩下，守有劍鞘兩下，同守兩人�
     expect(starts.some(t => t < .05)).toBe(true);
     expect(new Set(starts.filter(t => t > .5)).size).toBe(taps);
   }
+});
+
+describe('井上弦與動作接觸', () => {
+  const frame = { hour: 12, rain: 0, combat: false, boss: false, indoor: false, wind: 1,
+    pos: { x: 0, z: 0 } as never, yaw: 0, spots: [] };
+  it('晨霧、雨與夜橋。雨勢進退採不同門檻，結局不隨鏡頭重起', () => {
+    const a = new GameAudio();
+    now = 0;
+    a.volumes(DEFAULTS); a.scene('village', 'village', 'village'); a.unlock();
+    const tick = (hour = 12, rain = 0) => {
+      now += .05;
+      a.update(.05, { ...frame, hour, rain });
+      return a['cur']?.k;
+    };
+    expect(tick(6)).toBe('dawn');
+    expect(tick(11)).toBe('village');
+    expect(tick(11, .51)).toBe('village');
+    expect(tick(11, .55)).toBe('rain');
+    expect(tick(11, .27)).toBe('rain');
+    expect(tick(11, .22)).toBe('village');
+    expect(tick(21)).toBe('night');
+    for (const amb of ['inn', 'forge']) {
+      a.scene('village', amb, 'interior');
+      expect(tick()).toBe(amb);
+    }
+    for (const id of ['broken', 'guard', 'oath']) {
+      a.ending(id);
+      expect(tick()).toBe(id);
+      const score = a['cur'];
+      a.scene('boss_calm', 'summit', 'arena');
+      expect(tick()).toBe(id);
+      expect(a['cur']).toBe(score);
+      a.ending(null);
+      expect(tick()).toBeUndefined();
+    }
+  });
+  it('打鐵、鑿石和搗藥各用自己的時間，20、30、60 fps 都只在越過落點時響一次', () => {
+    for (const fps of [20, 30, 60]) {
+      const hits = (id: string, act: string) => {
+        const ts: number[] = [];
+        for (let i = 1; i <= fps * 10; i++) {
+          const human = { time: i / fps, lib: { dur: () => .9583 } as never };
+          if (workSound(id, act, '', human, 1 / fps)) ts.push(human.time);
+          expect(workSound(id, act, '', human, 0)).toBeNull();
+        }
+        return ts;
+      };
+      const hammer = hits('smith', 'hammer');
+      expect(hammer).toHaveLength(11);
+      expect(hammer[0]).toBeGreaterThanOrEqual(.9583 * .41);
+      expect(hammer[0]).toBeLessThan(.9583 * .41 + 1 / fps);
+      expect(hits('shitou', 'carve')).toHaveLength(9);
+      expect(hits('doctor', 'pound')).toHaveLength(8);
+      expect(hits('doctor', 'talk')).toHaveLength(0);
+    }
+  });
+  it('近處兩個同種接觸事件不互相吞聲，遠處不發聲，空格不重播', () => {
+    const a = new GameAudio();
+    now = 0;
+    a.volumes(DEFAULTS); a.unlock();
+    const strike = (x: number) => ({ k: 'bucket' as const, x, z: 0 });
+    starts = [];
+    a.update(.016, { ...frame, spots: [strike(1)] });
+    const one = starts.length;
+    expect(one).toBeGreaterThan(0);
+    starts = [];
+    a.update(.016, { ...frame, spots: [strike(-1), strike(1)] });
+    expect(starts).toHaveLength(2 * one);
+    starts = [];
+    a.update(.016, { ...frame, spots: [strike(-60)] });
+    a.update(.016, frame);
+    expect(starts).toHaveLength(0);
+  });
+});
+
+it('抵達劍塚，正在響的音可淡出，尚未起音的下一撥必須完整截斷', () => {
+  now = 0;
+  const a = new GameAudio();
+  a.volumes(DEFAULTS); a.scene('trail', 'mountain', 'trail'); a.unlock();
+  const frame = { hour: 11, rain: 0, combat: true, boss: false, indoor: false, wind: 1,
+    pos: { x: 0, z: 0 } as never, yaw: 0, spots: [] };
+  a.update(.05, frame);
+  const first = a['pending'][0]!;
+  const cut = vi.spyOn(first.gate.gain, 'setValueAtTime');
+  now = first.time - .02;
+  a.scene('boss', 'summit', 'arena');
+  a.update(.05, { ...frame, combat: false });
+  expect(cut).toHaveBeenCalledWith(0, now);
+  expect(a['pending']).toHaveLength(0);
 });

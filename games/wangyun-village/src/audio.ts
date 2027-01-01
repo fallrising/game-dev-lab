@@ -1,4 +1,5 @@
 // Web Audio 即時合成。配樂只撥一根弦，場景聲、語音與打擊各走音效軌。
+import type { WorkCue } from './workSounds.ts';
 import { AIRS } from './score.ts';
 import type * as THREE from 'three';
 import { type Beat, BEATS, gradeOf } from './feel.ts';
@@ -10,6 +11,8 @@ import { riverC } from './sim/terrain.ts';
 
 const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
 const QIN = .42;
+const pan = (dx: number, dz: number, yaw: number) =>
+  Math.max(-.85, Math.min(.85, (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(2, Math.hypot(dx, dz))));
 /** 一根撥弦（Karplus–Strong）。一個音十幾萬個取樣點，整個現算畫面會頓一下，所以可以分很多格慢慢算。 */
 class Pluck {
   readonly buf: AudioBuffer; private d: Float32Array; private r: Float32Array; private i = 0; private at = 0; private pv = 0; private a: number; private f: number; private k0: number; private k1: number;
@@ -20,7 +23,14 @@ class Pluck {
     // 迴路長 L+1，內插縮短 f，低通再延遲約 .5 - bright * .22 個取樣。
     if (solo) for (let i = 0; i < r.length; i++) {
       const a = 2 * Math.PI * i / r.length;
-      r[i] = .28 * r[i]! + .46 * Math.sin(a) + .21 * Math.sin(2*a) + .12 * Math.sin(3*a) + .045 * Math.sin(5*a);
+      // 撥點到橋的距離決定哪些泛音會被抵消，並留一點指甲擦弦聲。
+      const point = Math.PI * (.235 - bright * .19);
+      let displaced = 0;
+      for (let h = 1; h <= 14; h++) {
+        displaced += Math.sin(h * point) / Math.sin(point) * Math.sin(h * a) / (h * h);
+      }
+      r[i] = (.24 + .18 * bright) * r[i]! + .39 * displaced
+        + .08 * Math.sin(3 * a + .43) + .042 * Math.sin(6 * a - .64);
     }
     this.a = r[0]!;
   }
@@ -30,12 +40,18 @@ class Pluck {
     for (let q = 0; q < 40; q++) d[q]! *= q / 40; const e = Math.floor(this.buf.sampleRate * 0.06); for (let q = 0; q < e; q++) d[n - 1 - q]! *= q / e; return true;
   }
 }
-/** 場景裡有人在做的事：打鐵、鑿石、拉繩織布。 */
-export interface Spot { k: 'chisel' | 'loom' | 'anvil'; x: number; z: number }
+/** 一次接觸只送一次，時間來自模型或挑水循環。 */
+export interface Spot { k: WorkCue; x: number; z: number }
 export class GameAudio {
   private c: AudioContext | null = null; private master!: GainNode; private mus!: GainNode; private sfx!: GainNode; private amb!: GainNode; /** 配樂與環境音共用的一道閘：決勝時讓開 */ private low!: GainNode; private lowEnd = 0; private fxSend!: GainNode; private wet!: GainNode; private noise!: AudioBuffer; private ks = new Map<string, Pluck>(); private todo: [number, number][] = []; private ahead: string | null = null; private opt: Options | null = null;
+  private dialogueBed!: GainNode;
+  private brook!: StereoPannerNode;
+  private coda: string | null = null;
+  private rainCue = false;
+  private lines = new Map<string, number>();
   private zoneTheme = 'title';
   private cur: { k: string; g: GainNode; next: number; line: number; note: number } | null = null;
+  private pending: { time: number; gate: GainNode }[] = [];
   private pauseUntil = 0;
   private preview?: GainNode;
   private amb_: Record<string, GainNode> = {}; private ambience = 'village'; private kind = 'village'; private rippleT = 0.7; private birdT = 2; private crackT = 1; private hold = 0; private tick_ = 0; private env = { hour: 6, rain: 0 }; private last: Record<string, number> = {};
@@ -58,6 +74,7 @@ export class GameAudio {
       try {
         this.stopVoice();
         this.cur = null;
+        this.pending = [];
         this.pauseUntil = 0;
         this.preview = undefined;
         this.ks.clear();
@@ -84,12 +101,16 @@ export class GameAudio {
     setTimeout(() => { if (this.c === c && !globalThis.document?.hidden) this.blocked(); }, 1500);
   }
   private init() {
-    const C = (this.c = new AudioContext({ latencyHint: 'interactive' })); this.master = C.createGain(); const cp = C.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 4; cp.attack.value = 0.004; cp.release.value = 0.18; const end = C.createGain(); end.gain.value = 0.92; /* 音量開到最大時，幾下重擊疊在一起偶爾會頂到 1.06 而破音，出口留一點餘裕 */ this.master.connect(cp).connect(end).connect(C.destination); const g = (to = this.master) => { const q = C.createGain(); q.connect(to); return q; }; this.low = g(); this.mus = g(this.low); this.sfx = g(); this.amb = g(this.low); const room = C.createConvolver(); const n = Math.floor(C.sampleRate * 2.4), ir = C.createBuffer(2, n, C.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { const t = i / n; lp += ((Math.random() * 2 - 1) - lp) * (0.75 - 0.6 * t); d[i] = lp * (1 - t) ** 3.2 * (i < 400 ? i / 400 : 1); } } room.buffer = ir; this.wet = C.createGain(); this.wet.gain.value = 0.7; room.connect(this.wet).connect(this.master);
+    const C = (this.c = new AudioContext({ latencyHint: 'interactive' })); this.master = C.createGain(); const cp = C.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 4; cp.attack.value = 0.004; cp.release.value = 0.18; const end = C.createGain(); end.gain.value = 0.92; /* 音量開到最大時，幾下重擊疊在一起偶爾會頂到 1.06 而破音，出口留一點餘裕 */ this.master.connect(cp).connect(end).connect(C.destination); const g = (to = this.master) => { const q = C.createGain(); q.connect(to); return q; }; this.low = g(); this.dialogueBed = g(this.low); this.mus = g(this.dialogueBed); this.sfx = g(); this.amb = g(this.dialogueBed); const room = C.createConvolver(); const n = Math.floor(C.sampleRate * 2.4), ir = C.createBuffer(2, n, C.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { const t = i / n; lp += ((Math.random() * 2 - 1) - lp) * (0.75 - 0.6 * t); d[i] = lp * (1 - t) ** 3.2 * (i < 400 ? i / 400 : 1); } } room.buffer = ir; this.wet = C.createGain(); this.wet.gain.value = 0.7; room.connect(this.wet).connect(this.master);
     // 混響也要跟著音量走。配樂從淡入與壓低之後的總線取，音效各自決定送多少。
     this.fxSend = C.createGain(); this.fxSend.connect(room);
     const send = C.createGain(); send.gain.value = 0.38; this.low.connect(send).connect(room);
-    const N = C.sampleRate * 3; this.noise = C.createBuffer(1, N, C.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < N; i++) d[i] = Math.random() * 2 - 1; const bed = (k: string, type: BiquadFilterType, f: number, q: number, lfo: number, depth: number) => { const s = C.createBufferSource(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = 0.9 + Math.random() * 0.2; const fl = C.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const w = C.createGain(); w.gain.value = 0; if (lfo) { const o = C.createOscillator(), od = C.createGain(); o.frequency.value = lfo; od.gain.value = depth; o.connect(od).connect(fl.frequency); o.start(); } s.connect(fl).connect(w).connect(this.amb); s.start(0, Math.random() * 2); this.amb_[k] = w; };
-    bed('wind', 'bandpass', 420, 0.7, 0.07, 210); bed('wind2', 'bandpass', 900, 2.4, 0.11, 420); bed('water', 'bandpass', 1500, 0.5, 0.5, 280); bed('water2', 'lowpass', 420, 0.4, 0.3, 90); bed('rain', 'highpass', 2600, 0.3, 0, 0); bed('rain2', 'lowpass', 900, 0.3, 0.2, 100); bed('room', 'lowpass', 180, 0.5, 0.05, 30); bed('murmur', 'bandpass', 380, 3, 1.9, 130); if (this.opt) this.volumes(this.opt, true);
+    this.brook = C.createStereoPanner();
+    this.brook.connect(this.amb);
+    const N = C.sampleRate * 3; this.noise = C.createBuffer(1, N, C.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < N; i++) d[i] = Math.random() * 2 - 1; const bed = (k: string, type: BiquadFilterType, f: number, q: number, lfo: number, depth: number) => { const s = C.createBufferSource(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = 0.9 + Math.random() * 0.2; const fl = C.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const w = C.createGain(); w.gain.value = 0; if (lfo) { const o = C.createOscillator(), od = C.createGain(); o.frequency.value = lfo; od.gain.value = depth; o.connect(od).connect(fl.frequency); o.start(); } s.connect(fl).connect(w).connect(k.startsWith('water') ? this.brook : this.amb); s.start(0, Math.random() * 2); this.amb_[k] = w; };
+    bed('wind', 'bandpass', 300, 1.1, 0.061, 132); bed('wind2', 'bandpass', 815, 2.8, 0.113, 310); bed('water', 'bandpass', 1500, 0.5, 0.5, 280); bed('water2', 'lowpass', 420, 0.4, 0.3, 90); bed('rain', 'highpass', 2600, 0.3, 0, 0); bed('rain2', 'lowpass', 900, 0.3, 0.2, 100); bed('room', 'lowpass', 180, 0.5, 0.05, 30); bed('murmur', 'bandpass', 380, 3, 1.9, 130); bed('embers', 'bandpass', 165, 1.1, .27, 74);
+    bed('canyon', 'bandpass', 172, 7.2, .052, 22);
+    if (this.opt) this.volumes(this.opt, true);
     // 在使用者手勢裡就把底聲接好，載入過場或首格編譯中也能聽到。
     this.amb_.wind!.gain.setTargetAtTime(this.kind === 'interior' ? .03 : .18, C.currentTime, .08);
     this.amb_.wind2!.gain.setTargetAtTime(.035, C.currentTime, .08);
@@ -122,6 +143,8 @@ export class GameAudio {
   }
   // ---------- 樂器 ----------
   private string(m: number, bright: number, solo = false) {
+    // 兩個撥點共用弦樣本，實際明暗再由每次下指的濾波器塑形。
+    if (solo) bright = bright >= .54 ? .67 : .38;
     const key = [m, bright, solo].join('|');
     let s = this.ks.get(key);
     if (!s) this.ks.set(key, (s = new Pluck(this.c!, m, bright, solo)));
@@ -131,7 +154,7 @@ export class GameAudio {
   private prep(k: string) {
     if (this.ahead !== k) {
       this.ahead = k;
-      const next = k === 'trail' || k === 'village' || k === 'night' ? 'fight' : k === 'boss_calm' ? 'boss' : '';
+      const next = k === 'trail' || k === 'village' || k === 'dawn' || k === 'rain' || k === 'night' ? 'fight' : k === 'boss_calm' ? 'boss' : '';
       this.todo = [];
       for (const name of [next, k]) {
         const air = AIRS[name];
@@ -152,25 +175,46 @@ export class GameAudio {
     if (o.duration && o.duration > .8) {
       // 長音落指後才吟，短促的戰鬥撥弦不加顫音。
       const vib = C.createOscillator(), depth = C.createGain();
-      vib.frequency.value = 4.3;
+      vib.frequency.value = 3.9 + .55 * Math.random();
       depth.gain.setValueAtTime(0, t + .23);
-      depth.gain.linearRampToValueAtTime(10, t + .56);
+      depth.gain.linearRampToValueAtTime(o.bend ? 14 : 7, t + .56);
+      depth.gain.linearRampToValueAtTime(2, t + o.duration);
       vib.connect(depth).connect(s.detune);
       vib.start(t); vib.stop(t + o.duration);
     }
-    if (o.bend) {
-      s.playbackRate.setValueAtTime(2 ** (-o.bend / 12), t);
-      s.playbackRate.linearRampToValueAtTime(1, t + .17);
-    }
+    let signal: AudioNode = s;
     if (o.duration) {
-      // 落下一指前，左手止住前一弦。混響可留下，直達聲只走一條旋律。
-      const end = t + Math.min(o.duration, 3.5);
+      const duration = Math.min(o.duration, 3.48), end = t + duration;
+      const bright = o.bright ?? QIN;
+      const slide = Math.min(.26, duration * .39);
+      if (o.bend) {
+        s.detune.setValueAtTime(-100 * o.bend, t);
+        s.detune.linearRampToValueAtTime(-84 * o.bend, t + slide * .29);
+        s.detune.linearRampToValueAtTime(6 * o.bend, t + slide * .84);
+        s.detune.linearRampToValueAtTime(0, t + slide);
+        this.burst(t + slide * .35, 1280, .95, slide * .72, .027 * v, out, 'bandpass', 2450, .009);
+      }
+      // 指甲先擦過弦；短音收得快。木面共鳴在低中頻，尾音比起音暗。
+      const wood = C.createBiquadFilter();
+      wood.type = 'peaking'; wood.frequency.value = 304; wood.Q.value = 1.6; wood.gain.value = 2.6;
+      const soft = C.createBiquadFilter();
+      soft.type = 'lowpass'; soft.Q.value = .01;
+      soft.frequency.setValueAtTime(1100 + (bright + v) * 2750, t);
+      soft.frequency.exponentialRampToValueAtTime(760 + 900 * bright, t + Math.min(.31, duration * .64));
+      signal = s.connect(wood).connect(soft);
+      // 起音帶出琴面兩個短而不等距的共鳴峰，跟著撥弦的力度走。
+      this.burst(t, 2280, .8, .047, v * (.12 + bright * .12), out, 'bandpass', 710);
+      this.burst(t, 388, 8, .21, v * .49, out, 'bandpass', 329);
+      this.burst(t, 746, 13, .16, v * .38, out, 'bandpass', 719);
       g.gain.setValueAtTime(v, t);
-      g.gain.exponentialRampToValueAtTime(v * .2, end - Math.min(.12, o.duration * .3));
+      const release = Math.min(.14, duration * .36);
+      g.gain.exponentialRampToValueAtTime(v * .68, t + Math.min(.13, duration * .38));
+      g.gain.exponentialRampToValueAtTime(v * .34, end - release);
       g.gain.linearRampToValueAtTime(0, end);
-      s.start(t, 0, end - t);
+      s.start(t, 0, duration);
+      s.stop(end);
     } else s.start(t);
-    s.connect(g).connect(out);
+    signal.connect(g).connect(out);
     if (out === this.sfx) {
       const w = C.createGain(); w.gain.value = .35; g.connect(w).connect(this.fxSend);
     }
@@ -182,19 +226,36 @@ export class GameAudio {
   // ---------- 配樂 ----------
   private boss = false;
   private combat = false;
+  /** 讓結局的琴句跨過字幕與機位切換，回到標題才卸下。 */
+  ending(id: string | null) {
+    this.coda = id;
+    if (id) this.lines.delete(id);
+  }
   private cue() {
+    if (this.coda) return this.coda;
     if (this.zoneTheme === 'boss') return this.boss ? 'boss' : 'boss_calm'; // 守劍人出手前只留山風
     if (this.combat) return 'fight';
-    if (this.kind === 'interior' && this.zoneTheme !== 'shrine') return '';
+    if (this.kind === 'interior' && this.zoneTheme !== 'shrine') {
+      return this.ambience === 'inn' || this.ambience === 'forge' ? this.ambience : '';
+    }
     const h = this.env.hour;
     if ((this.zoneTheme === 'village' || this.zoneTheme === 'mason') && (h < 5 || h > 19.2)) return 'night';
+    if (this.zoneTheme === 'village') {
+      if (this.rainCue) return 'rain';
+      if (h < 8.5) return 'dawn';
+    }
     return this.zoneTheme;
   }
   private hush(t: number) {
     const old = this.cur;
     if (!old) return;
-    old.g.gain.setTargetAtTime(0, t, .055);
-    this.cur = null; // 後續音源最多已排半秒，也會隨舊軌一起淡掉
+    // 轉場及問劍後從下一句接，不因重複進門而反覆奏第一句。
+    if (old.note && old.next - t < 3.5) this.lines.set(old.k, (old.line + 1) % AIRS[old.k]!.lines.length);
+    // 只淡出正在響的弦。預排但還沒起音的指噪也一起切斷，避免下一句在淡出中冒出半個字。
+    for (const { time, gate } of this.pending) if (time >= t) gate.gain.setValueAtTime(0, t);
+    this.pending = [];
+    old.g.gain.setTargetAtTime(0, t, .065);
+    this.cur = null;
   }
   private score(t: number) {
     const k = this.cue(), air = AIRS[k];
@@ -204,27 +265,36 @@ export class GameAudio {
     if (!this.cur) {
       const g = this.c!.createGain();
       g.connect(this.mus);
-      this.cur = { k, g, next: t + air.lead, line: 0, note: 0 };
+      this.cur = { k, g, next: t + air.lead, line: this.lines.get(k) ?? 0, note: 0 };
     }
     const q = this.cur;
     // 以聲卡時鐘排程。背景分頁或卡幀後從下一音續，不把錯過的音一起擠出來。
     if (q.next < t) q.next = t + .04;
     while (q.next < t + .5) {
       const line = air.lines[q.line]!;
-      const [pitch, beats, strength, bend] = line[q.note++]!;
-      const duration = beats * air.beat;
-      this.pluck(q.next, pitch, .64 * strength, q.g, { bright: air.bright, bend, duration });
-      q.next += duration;
+      const [pitch, beats, strength, bend, sustain = 1] = line[q.note++]!;
+      const fight = k === 'boss' || k === 'fight';
+      const length = beats * air.beat * (fight ? 1 : .97 + Math.random() * .06);
+      const level = (fight ? .59 : .72) * strength * (.96 + Math.random() * .08);
+      const gate = this.c!.createGain();
+      gate.connect(q.g);
+      while (this.pending.length && this.pending[0]!.time < t) this.pending.shift();
+      this.pending.push({ time: q.next, gate });
+      this.pluck(q.next, pitch, level, gate, { bright: air.bright, bend, duration: length * sustain });
+      q.next += length;
       if (q.note === line.length) {
         q.note = 0;
         q.line = (q.line + 1) % air.lines.length;
-        q.next += air.gap;
+        this.lines.set(k, q.line);
+        q.next += air.gap + (fight ? 0 : Math.random() * Math.min(4, air.gap * .3));
       }
     }
   }
   // ---------- 每幀：環境與切換 ----------
   update(dt: number, s: { hour: number; rain: number; combat: boolean; boss: boolean; indoor: boolean; wind: number; pos: THREE.Vector3; yaw: number; spots: Spot[] }) {
     if (!this.c || this.c.state !== 'running') return;
+    // 進出驟雨使用兩個門檻，強度停在邊界時也不會切曲。
+    this.rainCue = s.rain >= .52 || (this.rainCue && s.rain > .23);
     this.env.hour = s.hour; this.env.rain = s.rain; this.boss = s.boss;
     if (s.combat) { this.combat = true; this.hold = 3.2; }
     else if ((this.hold -= dt) <= 0) this.combat = false;
@@ -232,34 +302,132 @@ export class GameAudio {
     this.tick_ -= dt;
     if (this.tick_ <= 0) {
       this.tick_ = .2;
-      const out = !s.indoor, t = this.c.currentTime, set = (k: string, v: number) => this.amb_[k]!.gain.setTargetAtTime(v, t, 0.7), mt = this.kind === 'trail' ? 1.5 : this.kind === 'mason' ? 1.3 : this.kind === 'arena' ? 2.6 : 0.8, dr = this.kind === 'village' ? Math.abs(s.pos.z - riverC(s.pos.x)) : 99, wv = out ? 0.16 / (1 + (dr / 6) ** 2) : 0; set('wind', out ? .15 * mt : .02); set('wind2', out ? .036 * mt : .003); set('water', wv); set('water2', wv * 1.5); set('rain', s.rain * (out ? 0.065 : 0.018)); set('rain2', s.rain * (out ? 0.15 : 0.12)); set('room', out ? 0 : 0.2); set('murmur', this.ambience === 'inn' && s.hour > 7 && s.hour < 22 ? 0.055 : 0); this.wet.gain.setTargetAtTime(s.indoor ? 0.45 : this.kind === 'arena' ? 1.0 : 0.7, t, 0.5); }
+      const out = !s.indoor, t = this.c.currentTime;
+      const set = (k: string, v: number) => this.amb_[k]!.gain.setTargetAtTime(v, t, s.indoor ? .21 : .58);
+      const mt = this.kind === 'trail' ? 1.45 : this.kind === 'mason' ? 1.15 : this.kind === 'arena' ? 1.9 : .84;
+      const dz = this.kind === 'village' ? riverC(s.pos.x) - s.pos.z : 99;
+      const wv = out ? .119 / (1 + (dz / 6) ** 2) : 0;
+      this.brook.pan.setTargetAtTime(.65 * pan(0, dz, s.yaw), t, .18);
+      set('wind', out ? .146 * mt * s.wind : .023);
+      set('wind2', out ? .03 * mt * s.wind : .003);
+      set('water', wv); set('water2', wv * 1.48);
+      set('rain', s.rain * (out ? .047 : .006));
+      set('rain2', s.rain * (out ? .138 : .085));
+      set('room', out ? 0 : .15);
+      set('embers', this.ambience === 'forge' ? .22 : this.ambience === 'inn' ? .05 : 0);
+      set('canyon', this.kind === 'arena' ? .18 : this.kind === 'trail' ? .075 : 0);
+      const inn = this.ambience === 'inn' && s.hour > 7 && s.hour < 22;
+      const market = this.zoneTheme === 'village' && out && s.hour > 8 && s.hour < 18;
+      set('murmur', inn ? .053 : market ? .037 * (1 - s.rain) / (1 + ((s.pos.x - 6) ** 2 + (s.pos.z - 3) ** 2) / 60) : 0);
+      this.wet.gain.setTargetAtTime(s.indoor ? .41 : this.kind === 'arena' ? .97 : .64, t, .5);
+    }
     // 溪邊石縫的水泡，隨遠近淡出，和持續的水聲分開。
     if (this.kind === 'village' && !s.indoor && (this.rippleT -= dt) <= 0) {
       this.rippleT = 0.65 + Math.random() * 2;
       const d = Math.abs(s.pos.z - riverC(s.pos.x));
       if (d < 10) for (const delay of [0, 0.09, 0.24]) {
         const f = 430 + Math.random() * 750;
-        this.tone(this.c.currentTime + delay, f, 0.095, 0.045 * (1 - d / 10), this.amb, { f2: f * 1.8 });
+        this.tone(this.c.currentTime + delay, f, 0.095, 0.04 * (1 - d / 10), this.brook, { f2: f * 1.8 });
       }
     }
-    this.birdT -= dt; const day = s.hour > 5 && s.hour < 18.6, t = this.c.currentTime + 0.02; if (this.birdT <= 0 && !s.indoor && s.rain < 0.3) { if (this.kind === 'arena') { this.birdT = 9 + Math.random() * 9; this.burst(t, 500, 9, 2.2, .08, this.amb, 'bandpass', 760, .7); } else if (day) { this.birdT = 1.2 + Math.random() * (this.kind === 'trail' ? 6 : 4); this.bird(t); } else { this.birdT = 0.5 + Math.random() * 0.8; this.cricket(t); if (this.kind === 'village' && Math.random() < 0.12) this.frog(t); } } this.crackT -= dt; if (this.crackT <= 0 && s.indoor && /inn|home|forge|shop/.test(this.ambience)) { this.crackT = 0.06 + Math.random() * 0.5; this.burst(t, 1400 + Math.random() * 3200, 3, 0.012, 0.05 * Math.random(), this.amb); if (this.ambience === 'forge' && Math.random() < 0.05) this.metal(t, 900, 0.5, 0.02, this.amb, 0.5); }
-    for (const p of s.spots) this.spot(p, dt, t, s.pos, s.yaw);
+    this.birdT -= dt; const day = s.hour > 5 && s.hour < 18.6, t = this.c.currentTime + 0.02; if (this.birdT <= 0 && !s.indoor && s.rain < 0.3) { if (this.kind === 'arena') { this.birdT = 9 + Math.random() * 9; this.burst(t, 500, 9, 2.2, .08, this.amb, 'bandpass', 760, .7); } else if (day) { this.birdT = 1.2 + Math.random() * (this.kind === 'trail' ? 6 : 4); this.bird(t); } else { this.birdT = 0.5 + Math.random() * 0.8; this.cricket(t); if (this.kind === 'village' && Math.random() < 0.12) this.frog(t); } } this.crackT -= dt; if (this.crackT <= 0 && s.indoor && /inn|home|forge|shop/.test(this.ambience)) { this.crackT = 0.06 + Math.random() * 0.5; this.burst(t, 1400 + Math.random() * 3200, 3, 0.012, 0.05 * Math.random(), this.amb);  }
+    for (const p of s.spots) this.spot(p, t, s.pos, s.yaw);
   }
-  /** 定點的聲音：走遠了就小，左右照鏡頭的方向分。 */
-  private spotT: Record<string, number> = {};
-  private spot(p: Spot, dt: number, t: number, at: THREE.Vector3, yaw: number) {
-    if ((this.spotT[p.k] = (this.spotT[p.k] ?? 1.5) - dt) > 0) return; const chisel = p.k === 'chisel', dx = p.x - at.x, dz = p.z - at.z, d = Math.hypot(dx, dz), v = 1 / (1 + (d / (chisel ? 9 : 7)) ** 2); this.spotT[p.k] = chisel ? 4.6 + Math.random() * 2.4 : 5.5 + Math.random() * 5; if (v < 0.03) return;
-    const o = this.c!.createStereoPanner(); o.pan.value = Math.max(-0.8, Math.min(0.8, (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(d, 3))); o.connect(this.sfx); setTimeout(() => o.disconnect(), 6000);
-    if (p.k === 'anvil') {
-      // 阿錘只在砧邊動錘時有聲。遠處少高頻，近處能分出錘面與砧座。
-      this.metal(t, 785, .78, .115 * v, o, .18);
-      this.burst(t, 600 + 2400 * v, 1, .085, .32 * v, o);
-      this.tone(t, 236, .14, .17 * v, o, { f2: 149 });
-      this.spotT.anvil = 1.45;
-    } else if (chisel) for (const [i, q] of [0, 1.05, 2.3].entries()) { this.metal(t + q, 2050 + i * 40 + Math.random() * 60, 0.2, 0.05 * v, o, 0.6); this.burst(t + q, 4200, 1.2, 0.025, 0.12 * v, o); this.burst(t + q + 0.05, 2600, 0.6, 0.10, 0.03 * v, o, 'bandpass', 900); }
-    else for (const q of [0, 0.52]) { this.tone(t + q, 210, 0.07, 0.16 * v, o, { f2: 120 }); this.burst(t + q, 760, 1.6, 0.05, 0.22 * v, o); this.burst(t + q - 0.002 + 0.16, 1500, 0.8, 0.12, 0.05 * v, o, 'bandpass', 2600, 0.04); }
+  /** 每個聲源來自一次實際接觸。遠處先失高頻，落在配音與交手都會壓低的環境軌。 */
+  private spot(p: Spot, t: number, at: THREE.Vector3, yaw: number) {
+    const dx = p.x - at.x, dz = p.z - at.z;
+    const radius = p.k === 'chisel' || p.k === 'anvil' ? 7 : p.k === 'read' || p.k === 'pick' ? 2.2 : 4;
+    const near = 1 / (1 + (Math.hypot(dx, dz) / radius) ** 2);
+    if (near < .045) return;
+    const c = this.c!, o = c.createBiquadFilter(), stereo = c.createStereoPanner(), g = c.createGain();
+    o.type = 'lowpass'; o.frequency.value = 680 + 7100 * near; o.Q.value = .01;
+    stereo.pan.value = pan(dx, dz, yaw);
+    g.gain.value = near * (.88 + Math.random() * .24);
+    o.connect(stereo).connect(g).connect(this.amb);
+
+    const r = .95 + Math.random() * .1;
+    // 擦過與水流的主體有延續時間。單用撞擊的指數衰減只會剩一個短促的「啪」。
+    const rub = (delay: number, f: number, to: number, length: number, level: number, resonance = .84) => {
+      const s = c.createBufferSource(), shape = c.createBiquadFilter(), env = c.createGain();
+      const start = t + delay;
+      s.buffer = this.noise;
+      shape.type = 'bandpass'; shape.Q.value = resonance;
+      shape.frequency.setValueAtTime(f * r, start);
+      shape.frequency.exponentialRampToValueAtTime(to * r, start + length);
+      env.gain.setValueAtTime(0, start);
+      env.gain.linearRampToValueAtTime(level, start + length * .21);
+      env.gain.linearRampToValueAtTime(level * .68, start + length * .57);
+      env.gain.linearRampToValueAtTime(0, start + length);
+      s.connect(shape).connect(env).connect(o);
+      s.start(start, Math.random() * 1.62); s.stop(start + length);
+    };
+    const wood = (freq: number, v: number) => {
+      this.tone(t, freq * r, .18, v, o, { f2: freq * .84 });
+      this.tone(t + .003, freq * 2.27, .14, v * .51, o);
+      this.burst(t, 570, 2.6, .16, v * 1.21, o);
+      this.burst(t, 1040 * r, 1.35, .065, v, o);
+    };
+    const water = (v: number, length: number) => {
+      this.burst(t + .012, 480, .54, length, v, o, 'bandpass', 1200, .027);
+      this.burst(t + .038, 3100, .84, .29, v * .39, o, 'bandpass', 1180, .025);
+      rub(.02, 1280, 335, length * .86, v * .46);
+      rub(.01, 3900, 1480, length * .72, v * .235);
+      const count = length > .5 ? 13 : 5;
+      for (let i = 0; i < count; i++) {
+        const f = 226 + Math.random() * (i % 2 ? 670 : 1240);
+        this.tone(t + (i + Math.random()) * length / count, f, .068 + Math.random() * .085, v * (.14 + Math.random() * .2), o, { f2: f * 2.37 });
+      }
+    };
+    switch (p.k) {
+      case 'rope':
+        rub(0, 1260, 465, .43, .19, 2);
+        rub(.053, 386, 581, .44, .24, 13);
+        for (let i = 0; i < 6; i++) this.burst(t + .027 + .039 * i + .003 * i * i, 1520 + i * 150, 1.14, .081, .124, o);
+        break;
+      case 'splash': wood(205, .18); water(.4, .78); break;
+      case 'pour': water(.354, 1.12); rub(.05, 610, 1860, .91, .118); break;
+      case 'bucket': wood(265, .23); break;
+      case 'fullBucket': wood(153, .28); water(.125, .35); break;
+      case 'loadedStep': case 'emptyStep': {
+        const loaded = p.k === 'loadedStep';
+        this.tone(t, loaded ? 117 : 164, .105, loaded ? .215 : .14, o, { f2: 78 });
+        this.burst(t, 1460 * r, .88, .122, loaded ? .25 : .19, o, 'bandpass', 380);
+        if (loaded) this.burst(t + .092, 850, .6, .25, .087, o, 'bandpass', 1600, .033);
+        break;
+      }
+      case 'anvil':
+        this.metal(t, 761 * r, .79, .108, o, 0);
+        this.burst(t, 2700, 1, .085, .32, o);
+        this.tone(t, 236, .14, .17, o, { f2: 149 });
+        break;
+      case 'chisel':
+        this.metal(t, 1440 * r, .28, .085, o, 0);
+        this.burst(t, 4200, 1.2, .025, .18, o);
+        this.burst(t + .032, 2600, .6, .2, .064, o, 'bandpass', 900);
+        break;
+      case 'pound': wood(192, .24); this.tone(t, 556, .16, .09, o); break;
+      case 'chess': wood(551, .127); this.tone(t, 1210 * r, .086, .093, o); break;
+      case 'loom': wood(203, .17); this.burst(t + .085, 1250, .8, .28, .12, o, 'bandpass', 2130, .024); break;
+      case 'stir':
+        this.tone(t, 652 * r, .24, .085, o);
+        this.burst(t, 1300, 1.42, .08, .12, o);
+        water(.072, .56);
+        break;
+      case 'plant': wood(113, .17); this.burst(t, 1350, .62, .29, .21, o, 'bandpass', 540); break;
+      case 'wash': wood(164, .15); water(.265, .47); break;
+      case 'sweep': rub(0, 925, 3420, .68, .124); rub(.19, 4310, 1720, .36, .049); break;
+      case 'wipe': rub(0, 660, 1390, .435, .122); break;
+      case 'bellows':
+        wood(138, .076);
+        rub(0, 216, 935, .96, .265);
+        this.burst(t + .19, 1640, 1.6, .67, .082, o, 'bandpass', 650, .16);
+        break;
+      case 'pick': rub(.015, 2830, 1100, .18, .118); this.burst(t, 3200, .85, .058, .2, o); break;
+      case 'sort': wood(372, .063); this.tone(t, 1512 * r, .24, .076, o); this.tone(t, 2791 * r, .145, .042, o); break;
+      case 'read': rub(0, 1820, 3320, .19, .073); rub(.127, 3250, 1260, .125, .081); break;
+    }
   }
-  private bird(t: number) { const f = 2300 + Math.random() * 2200, n = 2 + Math.floor(Math.random() * 5), p = this.c!.createStereoPanner(); p.pan.value = Math.random() * 1.8 - 0.9; p.connect(this.amb); const v = 0.012 + Math.random() * 0.02, up = Math.random() < 0.5; for (let i = 0; i < n; i++) this.tone(t + i * (0.09 + Math.random() * 0.05), f * (1 + (Math.random() - 0.5) * 0.14), 0.07 + Math.random() * 0.05, v, p, { f2: f * (up ? 1.25 : 0.8), wet: 0.5, atk: 0.012 }); }
+  private bird(t: number) { const f = 2300 + Math.random() * 2200, n = 2 + Math.floor(Math.random() * 5), p = this.c!.createStereoPanner(); p.pan.value = Math.random() * 1.8 - 0.9; p.connect(this.amb); const v = 0.009 + Math.random() * 0.013, up = Math.random() < 0.5; for (let i = 0; i < n; i++) this.tone(t + i * (0.09 + Math.random() * 0.05), f * (1 + (Math.random() - 0.5) * 0.14), 0.07 + Math.random() * 0.05, v, p, { f2: f * (up ? 1.25 : 0.8), wet: 0.5, atk: 0.012 }); }
   private cricket(t: number) { const f = 4200 + Math.random() * 500, p = this.c!.createStereoPanner(); p.pan.value = Math.random() * 1.6 - 0.8; p.connect(this.amb); for (let i = 0; i < 4; i++) this.tone(t + i * 0.045, f, 0.03, 0.009, p, { atk: 0.006 }); }
   private frog(t: number) { for (let i = 0; i < 2; i++) this.tone(t + i * 0.22, 190, 0.13, 0.035, this.amb, { type: 'sawtooth', f2: 130, atk: 0.02 }); }
   // ---------- 音效 ----------
@@ -267,12 +435,17 @@ export class GameAudio {
   step(surface: string, run: boolean) { const t = this.ready('step', 0.12); if (!t) return; const v = (run ? 0.22 : 0.14) * (0.8 + Math.random() * 0.4), r = 0.9 + Math.random() * 0.2; if (this.env.rain > 0.4 && surface !== 'wood') this.burst(t, 1900 * r, 0.8, 0.12, v * 0.8, this.sfx, 'bandpass', 700); if (surface === 'wood') { this.tone(t, 128 * r, 0.09, v * 1.5, this.sfx, { f2: 78 }); this.burst(t, 520 * r, 1.4, 0.075, v * 1.25, this.sfx); } else if (surface === 'stone') { this.burst(t, 2300 * r, 1.3, 0.055, v * 0.94, this.sfx); this.tone(t, 160 * r, 0.05, v, this.sfx, { f2: 90 }); } else if (surface === 'grass') { this.burst(t, 3100 * r, 0.6, 0.135, v * 0.72, this.sfx, 'bandpass', 1700, 0.02); this.tone(t, 92 * r, 0.06, v * 0.8, this.sfx, { f2: 60 }); } else { this.burst(t, 950 * r, 0.8, 0.075, v, this.sfx, 'bandpass', 420); this.tone(t, 95 * r, 0.06, v, this.sfx, { f2: 58 }); } }
   private request?: AbortController;
   private speech?: AudioBufferSourceNode;
+  get isSpeaking() { return !!this.speech && this.playing; }
+  private voiceSpace(gain: number) {
+    if (this.c && this.dialogueBed) this.dialogueBed.gain.setTargetAtTime(gain, this.c.currentTime, gain < 1 ? .036 : .26);
+  }
   private barking = false;
   stopBark() { if (this.barking) this.stopVoice(); }
   stopVoice() {
     this.barking = false;
     this.request?.abort();
     this.request = undefined;
+    if (this.speech) this.voiceSpace(1);
     this.speech?.stop();
     this.speech = undefined;
   }
@@ -293,7 +466,12 @@ export class GameAudio {
       src.buffer = buf;
       gain.gain.value = bark ? .72 : 1.45;
       src.connect(gain).connect(this.sfx);
-      src.onended = () => { if (this.speech === src) this.speech = undefined; };
+      this.voiceSpace(bark ? .65 : .39);
+      src.onended = () => {
+        if (this.speech !== src) return;
+        this.speech = undefined;
+        this.voiceSpace(1);
+      };
       src.start();
     };
     void load().catch(() => { /* 缺檔或離線時保留字幕與手動翻頁。 */ });
@@ -369,7 +547,7 @@ export class GameAudio {
   }
   ui(k: string) {
     const t = this.ready('ui' + k, 0.03); if (!t) return; const S = this.sfx; switch (k) {
-      case 'tick': this.burst(t, 2600, 3, 0.02, 0.05, S); break; case 'page': this.burst(t, 2600, 0.5, 0.11, 0.07, S, 'bandpass', 5200, 0.03); break; case 'choose': this.tone(t, 160, 0.12, 0.14, S, { f2: 90 }); this.burst(t, 900, 1, 0.05, 0.12, S); break; case 'open': this.burst(t, 1400, 0.5, 0.22, 0.10, S, 'bandpass', 4200, 0.06); this.pluck(t, 57, 0.10, S); break; case 'close': this.burst(t, 3800, 0.5, 0.16, 0.08, S, 'bandpass', 1200, 0.03); break; case 'pickup': case 'item': this.pluck(t, 74, 0.16, S, { bright: 0.6 }); this.pluck(t + 0.08, 78, 0.13, S, { bright: 0.6 }); break; case 'coin': for (let i = 0; i < 3; i++) this.metal(t + i * 0.05, 2300 + i * 180, 0.16, 0.035, S, 0.1); break; case 'equip': this.burst(t, 700, 0.7, 0.16, 0.12, S, 'bandpass', 2200, 0.03); this.metal(t + 0.05, 1500, 0.22, 0.02, S, 0.15); break; case 'drink': for (let i = 0; i < 3; i++) this.tone(t + i * 0.15, 260 + i * 40, 0.09, 0.09, S, { f2: 480 + i * 40 }); break; case 'forge': for (let i = 0; i < 3; i++) { this.metal(t + i * 0.34, 760, 0.7, 0.10, S, 0.5); this.burst(t + i * 0.34, 3000, 1, 0.04, 0.16, S); } this.burst(t + 1.15, 3500, 0.4, 1.1, 0.10, S, 'highpass', 1500, 0.05); break; case 'door': this.tone(t, 118, 0.22, 0.10, S, { type: 'sawtooth', f2: 86, atk: 0.05 }); this.burst(t + 0.2, 300, 1, 0.09, 0.22, S); break; case 'deny': this.tone(t, 196, 0.07, 0.16, S, { type: 'triangle', f2: 150 }); this.tone(t + 0.085, 165, 0.09, 0.14, S, { type: 'triangle', f2: 122 }); break; case 'ready': this.pluck(t, 81, 0.09, S, { bright: 0.5 }); this.metal(t + 0.02, 1760, 0.35, 0.012, S, 0.5); break; case 'locked': for (const q of [0, 0.13]) this.burst(t + q, 380, 2, 0.06, 0.2, S); break; case 'lock': this.metal(t, 1900, 0.18, 0.03, S, 0.1); break;
+      case 'tick': this.burst(t, 2600, 3, 0.02, 0.05, S); break; case 'page': this.burst(t, 2600, 0.5, 0.11, 0.07, S, 'bandpass', 5200, 0.03); break; case 'choose': this.tone(t, 160, 0.12, 0.14, S, { f2: 90 }); this.burst(t, 900, 1, 0.05, 0.12, S); break; case 'open': this.burst(t, 1400, 0.5, 0.22, 0.10, S, 'bandpass', 4200, 0.06); this.pluck(t, 57, 0.10, S); break; case 'close': this.burst(t, 3800, 0.5, 0.16, 0.08, S, 'bandpass', 1200, 0.03); break; case 'pickup': case 'item': this.pluck(t, 74, 0.16, S, { bright: 0.6 }); this.pluck(t + 0.08, 78, 0.13, S, { bright: 0.6 }); break; case 'coin': for (let i = 0; i < 3; i++) this.metal(t + i * 0.05, 2300 + i * 180, 0.16, 0.035, S, 0.1); break; case 'equip': this.burst(t, 700, 0.7, 0.16, 0.12, S, 'bandpass', 2200, 0.03); this.metal(t + 0.05, 1500, 0.22, 0.02, S, 0.15); break; case 'drink': for (let i = 0; i < 3; i++) this.tone(t + i * 0.15, 260 + i * 40, 0.09, 0.09, S, { f2: 480 + i * 40 }); break; case 'forge': for (let i = 0; i < 3; i++) { this.metal(t + i * 0.34, 760, 0.7, 0.10, S, 0.5); this.burst(t + i * 0.34, 3000, 1, 0.04, 0.16, S); } this.burst(t + 1.15, 3500, 0.4, 1.1, 0.10, S, 'highpass', 1500, 0.05); break; case 'door': this.burst(t, 540, 9, .32, .17, S, 'bandpass', 245, .045); this.tone(t + .21, 155, .14, .12, S, { f2: 99 }); this.burst(t + 0.2, 300, 1, 0.09, 0.22, S); break; case 'deny': this.tone(t, 196, 0.07, 0.16, S, { type: 'triangle', f2: 150 }); this.tone(t + 0.085, 165, 0.09, 0.14, S, { type: 'triangle', f2: 122 }); break; case 'ready': this.pluck(t, 81, 0.09, S, { bright: 0.5 }); this.metal(t + 0.02, 1760, 0.35, 0.012, S, 0.5); break; case 'locked': for (const q of [0, 0.13]) this.burst(t + q, 380, 2, 0.06, 0.2, S); break; case 'lock': this.metal(t, 1900, 0.18, 0.03, S, 0.1); break;
       case 'quest': this.pluck(t, 62, 0.22, S); this.pluck(t + 0.14, 69, 0.2, S); this.pluck(t + 0.30, 74, 0.2, S); break; case 'level': [62, 66, 69, 74, 78, 81].forEach((m, i) => this.pluck(t + i * 0.085, m, 0.2, S, { bright: 0.55 })); this.metal(t + 0.5, 520, 2.4, 0.045, S, 0.9); break; case 'learn': this.metal(t, 392, 3.2, 0.09, S, 1); [69, 74, 76, 81].forEach((m, i) => this.pluck(t + 0.2 + i * 0.13, m, 0.18, S)); break; default: break;
     }
   }
@@ -388,5 +566,5 @@ export class GameAudio {
   }
   private growl(t: number, dur: number, f = 95) { const C = this.c!, o = C.createOscillator(), m = C.createOscillator(), md = C.createGain(), fl = C.createBiquadFilter(), g = C.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 1.35, t + dur); m.frequency.value = 31; md.gain.value = f * 0.4; m.connect(md).connect(o.frequency); fl.type = 'bandpass'; fl.frequency.value = f * 6; fl.Q.value = 1.2; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.32, t + dur * 0.3); g.gain.linearRampToValueAtTime(0.0001, t + dur); o.connect(fl).connect(g).connect(this.sfx); o.start(t); m.start(t); o.stop(t + dur); m.stop(t + dur); }
   /** 敵人起手的聲音預告，長度對齊前搖。 */
-  private foeCue(t: number, k: string, kind: string, d: number) { const S = this.sfx; if (kind === 'wolf') this.growl(t, Math.min(0.5, d), 120); else if (kind === 'boar') { this.growl(t, Math.max(0.3, d * 0.9), 66); for (let i = 0; i < 3; i++) this.burst(t + i * d / 3.4, 300, 1, 0.07, 0.35, S); } else if (k === 'bow') this.tone(t, 190, Math.max(0.2, d), 0.06, S, { type: 'sawtooth', f2: 310, atk: d * 0.7 }); else if (kind === 'wraith') this.burst(t, 300, 5, Math.max(0.25, d), 0.2, S, 'bandpass', 900, d * 0.7); else { this.metal(t + Math.max(0, d - 0.22), kind === 'lu' ? 1560 : 1100, 0.3, 0.035, S, 0.5); this.burst(t, 700, 1.5, 0.12, 0.10, S); if (/heavy|slam|draw|rain/.test(k)) this.tone(t, 74, d, 0.2, S, { f2: 120, atk: d * 0.8 }); } }
+  private foeCue(t: number, k: string, kind: string, d: number) { this.duck(Math.max(.12, d)); const S = this.sfx; if (kind === 'wolf') this.growl(t, Math.min(0.5, d), 120); else if (kind === 'boar') { this.growl(t, Math.max(0.3, d * 0.9), 66); for (let i = 0; i < 3; i++) this.burst(t + i * d / 3.4, 300, 1, 0.07, 0.35, S); } else if (k === 'bow') this.tone(t, 190, Math.max(0.2, d), 0.06, S, { type: 'sawtooth', f2: 310, atk: d * 0.7 }); else if (kind === 'wraith') this.burst(t, 300, 5, Math.max(0.25, d), 0.2, S, 'bandpass', 900, d * 0.7); else { this.metal(t + Math.max(0, d - 0.22), kind === 'lu' ? 1560 : 1100, 0.3, 0.035, S, 0.5); this.burst(t, 700, 1.5, 0.12, 0.10, S); if (/heavy|slam|draw|rain/.test(k)) this.tone(t, 74, d, 0.2, S, { f2: 120, atk: d * 0.8 }); } }
 }
