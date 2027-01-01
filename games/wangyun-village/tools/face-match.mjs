@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 
 const dir = process.argv[2] ?? 'shots/faces';
-const ids = readdirSync(dir).filter(f => f.endsWith('-front.png')).map(f => f.slice(0, -10)).sort();
+// 重拍同一目錄時，上次產出的盲配題不是一位新角色。
+const ids = readdirSync(dir).filter(f => f.endsWith('-front.png') && f !== 'match-front.png').map(f => f.slice(0, -10)).sort();
 let seed = 19019;
 function shuffle(list) {
   for (let i = list.length - 1; i > 0; i--) {
