@@ -47,7 +47,9 @@ function audit(want) {
 }
 const zones = (await S.ev(() => Object.entries(window.__wy.game.data.zones).map(([id, z]) => [id, Object.keys(z.spawns)[0]]))).filter(([id]) => !only || only.split(',').includes(id)); let bad = 0; const all = [];
 for (const [id, sp] of zones) {
-  if (id !== 'village' || zones.length === 1) await S.goto(id, sp); await page.waitForFunction(z => window.__wy.game.core.state.zone === z && window.__wy.game.mode === 'play', id); const r = await S.ev(audit, !!out); bad += r.隱形牆公尺; if (out && r.png) writeFileSync(`${out}/walls_${id}.png`, Buffer.from(r.png.split(',')[1], 'base64')); delete r.png; all.push(r);
+  // 地圖讀取順序未必從望雲村開始。每張地圖都要確實進去再量。
+  await S.goto(id, sp);
+  await page.waitForFunction(z => window.__wy.game.core.state.zone === z && window.__wy.game.mode === 'play', id); const r = await S.ev(audit, !!out); bad += r.隱形牆公尺; if (out && r.png) writeFileSync(`${out}/walls_${id}.png`, Buffer.from(r.png.split(',')[1], 'base64')); delete r.png; all.push(r);
   console.log(`${r.name}：邊界 ${r.邊界公尺} m，隱形牆 ${r.隱形牆公尺} m（${r.比例}%）　${Object.entries(r.理由).map(([k, v]) => `${k} ${v}`).join('、')}`);
   for (const w of r.walls.slice(0, 14)) console.log(`   隱形牆 ${w.長} m 在 (${w.x}, ${w.z})　離最近實心物 ${w.離最近實心物} m　← ${w.擋住的是}`); for (const w of r.ghosts.slice(0, 10)) console.log(`   穿模 ${w.面積} m² 在 (${w.x}, ${w.z})`);
 }
