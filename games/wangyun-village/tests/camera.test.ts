@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { DIST, keepers, PITCH, Rig, WALL, type View } from '../src/render/camera.ts';
-import { bankBox, crosses, goneAt, seeGlow, seeUpdate, wallBox, type SeeBox } from '../src/render/see.ts';
+import { bankBox, shrineBank, crosses, goneAt, seeGlow, seeUpdate, wallBox, type SeeBox } from '../src/render/see.ts';
 import { U } from '../src/render/shared.ts';
 import { poseOf, SHOTS } from '../src/render/shots.ts';
 import { layoutOf, spaceOf } from '../src/sim/layout.ts';
@@ -63,6 +63,16 @@ describe('讓開', () => {
     U.uSeeK.value = 1;
     seeUpdate(banks, eye, hero, 1);
     expect(banks.filter(q => q.w === 1)).toHaveLength(2);
+  });
+  it('祠堂兩側的擋土牆只容許視線開口，牆頭與階梯不能整排消失', () => {
+    const village = spaceOf('village', DATA.zones.village!);
+    const banks = village.boxes.filter(b => b.wall).map(shrineBank).filter(b => b !== null);
+    expect(banks).toHaveLength(2);
+    for (const q of banks) {
+      const hero = V(q.x, 0, -16.5);
+      expect(settle(V(q.x, 2, -18), hero, q)).toMatchObject([{ kind: 3, w: 1 }]);
+      expect(settle(V(q.x + 2, 2, -16.4), hero, q)).toMatchObject([{ kind: 3, w: 0 }]);
+    }
   });
   it('擋土牆貼著走是完整的；真的擋到人，才准在視線周圍開洞（kind 3 的 w 是開洞的程度）', () => {
     const bank = () => bankBox({ x: 0, z: 0, w: 11, d: 0.6, y0: 0, y1: 3 });

@@ -1,6 +1,6 @@
 # 村裡的手藝
 
-[61 秒工作動作錄影](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/chores-v3.mp4) ｜ [玩家跟拍與現場聲音](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/walk-v3.mp4) ｜ [單獨聽各種工作聲](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/work-v3.mp3)
+[61 秒工作動作錄影](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/chores-v3.mp4) ｜ [井邊側後方玩家視角](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/cart-v3.mp4) ｜ [玩家跟拍與現場聲音](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/walk-v3.mp4) ｜ [單獨聽各種工作聲](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/work-v3.mp3)
 
 [工作站拍攝工具](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tools/work-v3.mjs)加 `--film`，使用遊戲內檢查鏡頭，取下主角和介面，以時辰對齊工作相位。無聲，640 × 360，每秒 6 格。前 25 秒連續跟著一趟工作，後 36 秒每兩秒換一站，依序為掃地、鍛打、爐旁風箱、看攤、落子、翻曬、採茶、洗衣、讀書、鋤地、擦桌、搗藥、煮食、織布、鑿石、掃路、拉繩及室內風箱。過程直接記錄 WebGL 畫布，沒有插補動畫。第 51 至 53 秒織機前柱部分擋手，另對照下表近照。取樣用於看工具和姿勢，部分站點只有一個揮動週期。
 

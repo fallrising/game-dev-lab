@@ -6,20 +6,22 @@ import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 
 const dir = process.argv[2] || 'shots/walk', dry = process.argv.includes('--dry');
-const fps = Number(process.env.FPS || 10), seconds = 83, sr = 32000;
+// --cart 從東口推車旁走到井邊，用偏側的正常跟隨鏡頭讓開主角背影。
+const cart = process.argv.includes('--cart');
+const fps = Number(process.env.FPS || 10), seconds = cart ? 35 : 83, sr = 32000;
 mkdirSync(dir, {recursive:true});
 const srv = await serve(), b = await open({width:768, height:432});
 try {
   const h = await stage(b.page, srv.url, 'mid');
   await h.fresh();
   await h.goto('village','start');
-  await h.put(24,.25,-Math.PI/2,Math.PI/2);
+  await h.put(cart ? 30.4 : 24,cart ? 2.6 : .25,-Math.PI/2,Math.PI/2);
   await h.step(180);
-  await h.ev(({sr,seconds})=>{
+  await h.ev(({sr,seconds,cart})=>{
     const w=window.__wy,g=w.game;
     g.teach=()=>{};
     g.secs=0;
-    g.core.state.clock=407.5;
+    g.core.state.clock=407.5-(cart?6*.3:0);
     const c=new OfflineAudioContext(2,sr*seconds,sr);
     Object.defineProperty(c,'state',{get:()=> 'running'});
     window.AudioContext=function(){return c};
@@ -36,10 +38,10 @@ try {
       g.input.mx=mag*(dx*Math.cos(r)-dz*Math.sin(r));
       g.input.my=-mag*(dx*Math.sin(r)+dz*Math.cos(r));
     };
-  },{sr,seconds});
+  },{sr,seconds,cart});
   for(let i=0;i<fps*seconds;i++){
-    const state=await h.ev(async ([i,fps,seconds])=>{
-      const w=window.__wy,g=w.game,p=g.battle.player,r=g.dir.rig,c=w.off,t=i/fps;
+    const state=await h.ev(async ([i,fps,seconds,cart])=>{
+      const w=window.__wy,g=w.game,p=g.battle.player,r=g.dir.rig,c=w.off,t=i/fps-(cart?6:0);
       const aim=(x,z,speed,yaw)=>{
         w.goal=[x,z,speed];
         const d=yaw-r.yaw;
@@ -47,11 +49,16 @@ try {
       };
       const water=g.dir.npcs.get('water');
       w.goal=null;
-      if(t<5.6) aim(1.65,.25,1,1.57);
+      if(t< -4.6) aim(25,2.52,1,2.14);
+      else if(t< -3.3) aim(25,4.22,.7,1.56);
+      else if(t< -1.7) aim(25,3.9,.55,-1.27);
+      else if(t<0) aim(24,.25,1,1.57);
+      else if(t<5.6) aim(1.65,.25,1,1.57);
       else if(t<27){
         const z=water.z;
-        aim(1.95,z+.52,.45,Math.atan2(p.x-3.6,p.z-z));
-        r.wantDist=Math.max(2.6,4.4-(t-5.6));
+        aim(1.95,z+.52,.45,Math.atan2(p.x-3.6,p.z-z)+(cart ? .64 : 0));
+        r.wantDist=Math.max(cart?3.35:2.6,4.4-(t-5.6));
+        if(cart) r.pitch=.34;
       }
       else if(t<30) aim(3.5,4.4,.76,-1.7);
       else if(t<33) aim(.55,.4,.85,.45);
@@ -76,13 +83,14 @@ try {
       if(!i) w.result=c.startRendering(); else await c.resume();
       await (next || w.result);
       return [g.core.state.zone,g.mode,p.x.toFixed(2),p.z.toFixed(2),g.target?.id,g.talkNpc,water?.z?.toFixed(1)];
-    },[i,fps,seconds]);
+    },[i,fps,seconds,cart]);
     if(!(i%fps)) console.log(i/fps,state.join(' '));
     if(state[1]==='fade') await b.page.waitForFunction(()=>window.__wy.game.mode!=='fade');
     if(!dry) {
       await h.ev(()=>window.__wy.step(1/30,0,true));
       writeFileSync(dir+'/'+String(i).padStart(5,'0')+'.jpg',await b.page.screenshot({type:'jpeg',quality:94}));
     }
+    if(cart && i===16*fps) assert.equal(state[4],'water');
     if(i===46*fps) assert.equal(state[0],'inn1');
     if(i===56*fps) assert.equal(state[5],'innkeeper');
     if(i===81*fps) assert.equal(state[0],'village');

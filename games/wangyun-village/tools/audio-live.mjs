@@ -19,7 +19,51 @@ try {
   await page.goto(srv.url + '/?test&manual&tier=low');
   await page.waitForFunction(() => window.__wy?.game.mode === 'title');
   await page.evaluate(() => window.__wy.manual(true));
+  // 第一張標題畫面真正合成到螢幕後再點按，避免 WebGL 初次編譯卡住主執行緒的讀值。
+  await page.screenshot();
   assert.equal(await page.evaluate(() => !!window.meter), false);
+  // 在遊戲的解鎖事件後立即開始旁聽。等 tap 往返完成，慢速算圖機可能已過 1.3 秒的取樣窗。
+  // 一樣使用真實觸控、預設音量、瀏覽器時鐘與原來的振幅門檻。
+  await page.evaluate(() => {
+    const listen = async () => {
+      const w = window.__wy, a = w.audio, c = window.meter.context;
+      const tap = node => {
+        const meter = c.createAnalyser();
+        meter.fftSize = 2048;
+        node.connect(meter);
+        return meter;
+      };
+      const amb = tap(a.amb), music = tap(a.mus);
+      const buf = new Float32Array(2048);
+      const peak = node => {
+        node.getFloatTimeDomainData(buf);
+        let v = 0;
+        for (const x of buf) v = Math.max(v, Math.abs(x));
+        return v;
+      };
+      const v = { attached: c.currentTime, firstSample: null, windSamples: 0, wind: 0, before: 0, solo: 0, outWind: 0, outSolo: 0 };
+      for (let i = 0; i < 120; i++) {
+        w.step(1 / 30, 1, false);
+        await new Promise(r => setTimeout(r, 30));
+        v.firstSample ??= c.currentTime;
+        if (c.currentTime < 1.3) {
+          v.windSamples++;
+          v.wind = Math.max(v.wind, peak(amb));
+          v.before = Math.max(v.before, peak(music));
+          v.outWind = Math.max(v.outWind, peak(window.meter));
+        } else if (c.currentTime > 1.8) {
+          v.solo = Math.max(v.solo, peak(music));
+          v.outSolo = Math.max(v.outSolo, peak(window.meter));
+          if (v.outSolo > .05 && v.solo > .05) break;
+        }
+      }
+      a.amb.disconnect(amb); a.mus.disconnect(music);
+      return v;
+    };
+    window.addEventListener('pointerdown', () => {
+      window.firstMix = listen();
+    }, { capture: true, once: true });
+  });
   await page.touchscreen.tap(430, 50);
   // 軟體算圖時一格可能等很久，音訊狀態獨立於畫面更新。
   const waitForState = state => page.waitForFunction(s => window.meter?.context.state === s, state, { polling: 40, timeout: 5000 });
@@ -46,40 +90,8 @@ try {
     console.log(name, peak.toFixed(5));
     return peak;
   };
-  // 不調音量，旁聽兩條分軌及送往 destination 的混音。第一次手勢即有風，第一句留到風後。
-  const first = await page.evaluate(async () => {
-    const w = window.__wy, a = w.audio, c = window.meter.context;
-    const tap = node => {
-      const meter = c.createAnalyser();
-      meter.fftSize = 2048;
-      node.connect(meter);
-      return meter;
-    };
-    const amb = tap(a.amb), music = tap(a.mus);
-    const buf = new Float32Array(2048);
-    const peak = node => {
-      node.getFloatTimeDomainData(buf);
-      let v = 0;
-      for (const x of buf) v = Math.max(v, Math.abs(x));
-      return v;
-    };
-    const v = { wind: 0, before: 0, solo: 0, outWind: 0, outSolo: 0 };
-    for (let i = 0; i < 120; i++) {
-      w.step(1 / 30, 1, false);
-      await new Promise(r => setTimeout(r, 30));
-      if (c.currentTime < 1.3) {
-        v.wind = Math.max(v.wind, peak(amb));
-        v.before = Math.max(v.before, peak(music));
-        v.outWind = Math.max(v.outWind, peak(window.meter));
-      } else if (c.currentTime > 1.8) {
-        v.solo = Math.max(v.solo, peak(music));
-        v.outSolo = Math.max(v.outSolo, peak(window.meter));
-        if (v.outSolo > .05 && v.solo > .05) break;
-      }
-    }
-    a.amb.disconnect(amb); a.mus.disconnect(music);
-    return v;
-  });
+  const first = await page.evaluate(() => window.firstMix);
+  assert.ok(first.windSamples > 0 && first.firstSample < 1.3, '錯過了第一個風聲取樣窗');
   console.log('首次觸控・環境先響、獨奏後入', first);
   assert.ok(first.wind > .005 && first.outWind > .002);
   assert.equal(first.before, 0);

@@ -35,3 +35,9 @@
 在第二輪交手試聽的 12 秒轉場，舊曲已預排的下一撥會從淡出的音量中漏出起音。現改為每一撥都能獨立取消，淡出只留已經開始的音。重錄後 12 至 14 秒只聽見風聲。合輯來自第二輪逐景試聽，這些片段都沒有切換場景。現場以 Web Audio 合成，特別是木桶和短促落子的音色仍帶有合成感。
 
 [回歸測試](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tests/audio.test.ts)新增時段、雨勢滯後、室內與結局切換，並在每秒 20、30、60 格驗打鐵、鑿石和搗藥的落點次數。另測同類接觸同時出聲、遠距消音、下一格不重播。[瀏覽器測試](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tools/audio-live.mjs)另查手勢解鎖、語音、試聽、靜音與切回恢復。網頁聲卡輸出與遊戲錄音可覆核混音，手機外放、耳機、藍牙延遲、來電中斷及硬體靜音鍵仍待實機。
+
+## 實時訊號複驗
+
+[第二次室外跟拍](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/cart-v3.mp4)保留遊戲音量。0 至 5 秒先有鐵砧，貨郎說話時撥弦退下。15 秒左右能分出井繩和入水，靠近花缸再聽到傾倒聲。工作試聽把場景以外的聲音關掉，實際遊戲裡的工作聲比配音小。
+
+首次 [Chromium 即時音訊測量](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tools/audio-live.mjs)報開場沒有風。加入計時後確認第一筆資料已到第 17.42 秒，錯過原有的前 1.3 秒。只提早掛接仍偶有漏取，於是改為等標題首幀合成後再觸控，在同次 pointerdown 接上量表，另要求前 1.3 秒確有樣本。時間、振幅與靜音門檻均保留。再跑兩次，分別取得 25 和 28 個開場樣本，音樂皆為 0、混音峰值為 0.02885 和 0.02592。第 1.8 秒後獨奏峰值分別為 0.247 和 0.267。觸控、鍵盤恢復、設定試聽、重劈、語音和關閉分軌皆通過。實體裝置的聲音政策及響度仍待確認。

@@ -3,6 +3,7 @@
 // 牆不逐點化開：沿著牆走時牆就在視線旁邊，化開會露出空屋子，或屋外的一片黑。要嘛整棟淡掉，要嘛完整。
 import * as THREE from 'three';
 import { U } from './shared.ts';
+import { STEPS } from '../sim/terrain.ts';
 
 export interface SeeBox { x: number; z: number; c: number; s: number; hx: number; hz: number; y0: number; y1: number; w: number; near?: number; /** 交手時離鏡頭多近就算沒擋到人也淡出，預設 1.5；平時只取六成 */ by?: number; /** 實牆：真正擋視線的牆身（中心、朝向、半寬、半深、頂高）。鏡頭退到它後面時，外框裡的一切才整個淡掉。 */ core?: [number, number, number, number, number, number, number]; /** 牆面連同門窗框的範圍（半寬、半深、頂高）：在這裡面的平時不逐點化開；外頭的屋簷照舊。 */ solid?: [number, number, number]; /** 擋土牆：背後就是土坡，整片淡掉也看不穿，擋到人時改在視線周圍開洞。 */ hole?: boolean }
 export const DITHER = 'fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*.96+.02';
@@ -98,6 +99,11 @@ const NONE = new Float32Array(0);
 /** 石匠村的擋土牆、垂帶、矮牆。牆帽凸出約 6 cm，另留 12 cm 到主角腰側。
  * 兩面牆的外框在轉角重疊，若只查細得像線的腰部中心，隔壁那一段就會把已讓開的地方蓋回去。 */
 export function bankBox(w: { x: number; z: number; w: number; d: number; y0: number; y1: number }): SeeBox { const hx = w.w / 2 + 0.5, hz = w.d / 2 + 0.5, y1 = w.y1 + 0.6; return { x: w.x, z: w.z, c: 1, s: 0, hx, hz, y0: w.y0 - 0.3, y1, w: 0, core: [w.x, w.z, 1, 0, w.w / 2 + 0.18, w.d / 2 + 0.18, w.y1], solid: [hx, hz, y1], hole: true }; }
+/** 祠堂長牆和石梯相接。鏡頭在牆後時按擋土牆處理，避免把跨過整排磚石的外框當成一顆大石。 */
+export function shrineBank(o: { x: number; z: number; hw: number; hd: number }): SeeBox | null {
+  if (Math.abs(o.z - STEPS.z1) > .01 || o.hw < STEPS.w) return null;
+  return bankBox({ x: o.x, z: o.z, w: o.hw * 2, d: o.hd * 2, y0: -.5, y1: STEPS.h + 1.1 });
+}
 /** 從 (ax,ay,az) 到 (bx,by,bz) 的視線有沒有穿過牆身。 */
 export function crosses(q: NonNullable<SeeBox['core']>, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
   const [x, z, c, s, hw, hd, top] = q, ox = (ax - x) * c - (az - z) * s, oz = (ax - x) * s + (az - z) * c, dx = bx - ax, dz = bz - az, vx = dx * c - dz * s, vz = dx * s + dz * c; let t0 = 0, t1 = 1;

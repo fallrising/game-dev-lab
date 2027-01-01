@@ -15,7 +15,7 @@ import { buildGround, buildRiver, pitOf, waterLamps } from './ground.ts';
 import { Kit, Kits } from './kit.ts';
 import { PROPS, type Ctx } from './props.ts';
 import { U } from './shared.ts';
-import { bankBox, rockBox, seeBox, seeGlow, wallBox, type SeeBox } from './see.ts';
+import { bankBox, rockBox, shrineBank, seeBox, seeGlow, wallBox, type SeeBox } from './see.ts';
 import type { ZoneLook } from './sky.ts';
 import type { StageProp } from '../data/schema.ts';
 import { kite } from './pickups.ts';
@@ -77,7 +77,7 @@ export class ZoneView {
     } else {
       const shell = new Kit(), sg = interior(shell, zone, out), g = shell.build(), me = new THREE.Mesh(g, lib.tileIn); me.receiveShadow = true; this.group.add(me); this.own.push(g); const sm = new THREE.Mesh(sg, lib.shadowOnly); sm.castShadow = true; this.group.add(sm); this.own.push(sg); this.petals = driftMesh('mote', 60, 12); this.group.add(this.petals); if (!zone.layout.up) { const dv = doorView((zone.size?.[1] ?? 8) / 2 + 6.5); this.own.push(dv.geometry, dv.material as THREE.Material); this.group.add(dv); } /* 樓上的門外是樓梯間，見 rooms.ts */
     }
-    { const homes = new Set(this.see.filter(q => q.core).map(q => q.x + ',' + q.z)), L = zone.kind === 'mason' ? MASON.lion : null; for (const o of [...this.space.boxes, ...this.space.circles.map(q => ({ ...q, c: 1, s: 0, hw: q.r, hd: q.r }))]) if (o.wall && !homes.has(o.x + ',' + o.z)) { const q = rockBox(o, G); if (L && Math.abs(o.z - L.z) < 1 && Math.abs(o.x - L.x) < L.s * 0.3) { q.x = L.x - 0.05 * L.s; q.z = L.z; q.hx = 0.36 * L.s; q.hz = 0.75 * L.s; q.y1 = L.s * 1.4 + G(L.x + L.s, L.z); } /* 整尊石獅一起淡，不留半截腳爪 */ this.see.push(q); }
+    { const homes = new Set(this.see.filter(q => q.core).map(q => q.x + ',' + q.z)), L = zone.kind === 'mason' ? MASON.lion : null; for (const o of [...this.space.boxes, ...this.space.circles.map(q => ({ ...q, c: 1, s: 0, hw: q.r, hd: q.r }))]) if (o.wall && !homes.has(o.x + ',' + o.z)) { const q = (zone.kind === 'village' ? shrineBank(o) : null) ?? rockBox(o, G); if (L && Math.abs(o.z - L.z) < 1 && Math.abs(o.x - L.x) < L.s * 0.3) { q.x = L.x - 0.05 * L.s; q.z = L.z; q.hx = 0.36 * L.s; q.hz = 0.75 * L.s; q.y1 = L.s * 1.4 + G(L.x + L.s, L.z); } /* 整尊石獅一起淡，不留半截腳爪 */ this.see.push(q); }
       if (L) for (const w of [...WALLS, ...stairCurbs()]) if (w.k === 'dry') this.see.push(bankBox(w)); }
     for (const k of ks.map.values()) for (const p of k.parts) { const q = seeBox(k.pos, p.from, p.to, p.x, p.z, p.rot, 0.2); if (q) { q.y1 = Math.min(q.y1, p.top); q.near = 0.85; /* 底座是逐點化開的，燈要跟它同時淡 */ this.see.push(q); } }
     for (const p of zone.portals) if (p.veil) { const m = fogWall(p.veil[0], p.veil[1], p.veil[2], p.veil[3], G); this.fogs.push({ p, k: (m.material as THREE.ShaderMaterial).uniforms.uK!, m }); this.group.add(m); this.own.push(m.geometry, m.material as THREE.Material); }

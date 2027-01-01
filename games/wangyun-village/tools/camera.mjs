@@ -4,18 +4,23 @@
 //   npm run build && npm run camera -- [--zones village,inn1] [--n 每區幾個位置] [--yaws 幾個方向] [--tier mid] [--shots 目錄]
 // --edges 只重測村口山坡、石匠村臺階與客棧櫃檯的遮擋，主角露出不到一半就失敗。
 // DIST=另一份建置 可以拿舊版來比。
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { open, serve, stage } from './browser.mjs';
 
 const av = process.argv.slice(2), opt = (k, d) => { const i = av.indexOf('--' + k); return i < 0 ? d : av[i + 1]; };
+// --compare --shots 目錄 檢查人形本就可見、畫面仍大幅變動的機位。雙張共用同一格，切換僅限測量。
+const compare = av.includes('--compare');
 const revisit = av.includes('--revisit'), edges = av.includes('--edges') || revisit, props = av.includes('--props');
 // 從全量掃描抽出的貼邊情境。方向編號與預設的八向掃描一致。
-const trouble = revisit ? { village: [[-19, 11.75, 0, 1]] } : {
+const trouble = compare ? {
+  village: [[-3.75, -16.5, 5, 4, 3], [4.5, -16.5, 3, 4, 5], [-26, 7.75, 3, 0]],
+  mason: [[6.5, 4, 7, 1], [2, -19, 4], [13.25, 7.25, 0]]
+} : revisit ? { village: [[-19, 11.75, 0, 1]] } : {
   village: [[-47.25, -35.25, 5, 6, 7], [-44.25, -40.75, 4, 5, 6], [-39.75, -39.5, 4, 5]],
   mason: [[13.25, 7.25, 4, 5, 6, 7], [-5.5, 8, 4, 5, 6, 7], [-16.75, -12.25, 2, 3], [-12.5, -10.75, 3, 4, 5], [11.5, -11.5, 3, 4, 5]],
   inn1: [[-4.5, -4, 0, 1, 2, 3, 4, 5, 6, 7]],
 };
-const ZONES = opt('zones', edges ? 'village,mason,inn1' : 'village,trail,mason,arena,inn1,inn2,smithy,clinic,grocery,shrine,wang,farmer').split(','), N = Number(opt('n', '14')), YAWS = Number(opt('yaws', '8')), tier = opt('tier', 'mid'), shots = opt('shots', '');
+const ZONES = opt('zones', compare ? 'village,mason' : edges ? 'village,mason,inn1' : 'village,trail,mason,arena,inn1,inn2,smithy,clinic,grocery,shrine,wang,farmer').split(','), N = Number(opt('n', '14')), YAWS = Number(opt('yaws', '8')), tier = opt('tier', 'mid'), shots = opt('shots', '');
 if (shots) mkdirSync(shots, { recursive: true });
 const srv = await serve(), { browser, page, errors } = await open(edges && shots ? { width: 1024, height: 576 } : { width: 640, height: 360 }), S = await stage(page, srv.url, tier); await S.fresh(); let bad = 0;
 await S.ev(() => {
@@ -30,6 +35,15 @@ await S.ev(() => {
   const shotOf = () => { const s = gfx.sky.sun.shadow, au = s.autoUpdate; s.autoUpdate = false; r.setRenderTarget(rt); r.setClearColor(0, 1); r.clear(); r.render(gfx.scene, gfx.camera); r.readRenderTargetPixels(rt, 0, 0, W, H, px); r.setRenderTarget(null); s.autoUpdate = au; return px.slice(); };
   /** 化開的總開關是各材質共用的 uniform，從任何一個已編譯的材質拿；沒有這個開關的舊版一律回傳 0。 */
   const master = () => { let K = null; gfx.scene.traverse(o => { if (!K && o.isMesh) for (const m of [o.material].flat()) K ??= r.properties.get(m)?.uniforms?.uSeeK ?? null; }); return K; };
+  w.compare = () => {
+    const K = master(), saved = K.value;
+    const capture = k => {
+      K.value = k;
+      gfx.render();
+      return r.domElement.toDataURL('image/png').split(',')[1];
+    };
+    try { return [capture(0), capture(saved)]; } finally { K.value = saved; }
+  };
   // 量道具自身的覆蓋率：同一相機、同一份正式材質，單獨畫出該件的索引範圍。
   // 關閉遮擋取得分母，開啟後再數一次。保留所有物件的主角測量另由 probe() 執行。
   w.coverage = ([kind,x,z]) => {
@@ -74,8 +88,21 @@ await S.ev(() => {
 const start = Object.fromEntries(Object.entries(await S.ev(() => window.__wy.game.data.zones)).map(([k, z]) => [k, Object.keys(z.spawns)[0]])), name = await S.ev(() => Object.fromEntries(Object.entries(window.__wy.game.data.zones).map(([k, z]) => [k, z.name])));
 const all = [], beside = []; await S.clock('11:30');
 for (const z of ZONES) {
-  await S.goto(z, start[z]); await page.waitForFunction(q => window.__wy.game.core.state.zone === q && window.__wy.game.mode === 'play', z); await S.step(6, 1 / 30, true); const list = (edges || props) ? [] : await S.ev(n => window.__wy.spots(n), N), got = [], side = [];
+  await S.goto(z, start[z]); await page.waitForFunction(q => window.__wy.game.core.state.zone === q && window.__wy.game.mode === 'play', z); await S.step(6, 1 / 30, true); const list = (compare || edges || props) ? [] : await S.ev(n => window.__wy.spots(n), N), got = [], side = [];
   const look = (x, z, yaw, first) => S.ev(([x, z, yaw, first, silhouette]) => { const w = window.__wy, g = w.game, p = g.battle.player; g.battle.foes.length = 0; p.x = x; p.z = z; p.vx = p.vz = 0; g.battle.sync(); const r = w.dir.rig; r.yaw = yaw; r.pitch = 0.16; r.wantDist = 4.4; r.cut(); w.step(1 / 30, 12, first); /* 剛換位置要真的畫過一格，骨架才跟上 */ w.gfx.scene.updateMatrixWorld(true); return w.probe(silhouette); }, [x, z, yaw, first, edges || props]);
+  if (compare) {
+    for (const [x, zz, ...ids] of trouble[z]) for (const i of ids) {
+      const q = await look(x, zz, i * Math.PI / 4 + .2, true);
+      console.log(z, x, zz, i, '露出', q.see.toFixed(3), '多餘淡出', q.waste.toFixed(3), '距離', q.dist.toFixed(2));
+      if (shots) {
+        const pair = await S.ev(() => window.__wy.compare());
+        pair.forEach((data, j) => writeFileSync(`${shots}/${z}_${x}_${zz}_${i}_${j}.png`, Buffer.from(data, 'base64')));
+      }
+      const alongShrine = z === 'village' && zz === -16.5;
+      if (q.see < .5 || q.rot || q.all < 30 || (alongShrine && q.waste > .1)) bad++;
+    }
+    continue;
+  }
   if (props) {
     for (const [kind,cx,cz,x,pz,yaw] of [
       ['well',3.6,-3.2,3.6,-1.18,Math.PI], ['stall',5.6,3.9,4.1,2.45,.8], ['cart',26.6,4.3,25,4.3,1.57]
@@ -143,7 +170,8 @@ for (const z of ZONES) {
   for (const q of [...got, ...side].filter(q => q.rot).slice(0, 6)) console.log(`   壞點：(${q.x}, ${q.z}) 偏航 ${q.yaw.toFixed(2)}，${q.rot} 個像素`);
   console.log(`   俯仰掃過整段：${sweep.map(([a, d]) => `${Math.round(a * 57.3)}°/${d}`).join('　')}`);
 }
-if (props) console.log("道具與人形雙重檢查",bad ? "失敗":"完成");
+if (compare) console.log("過度淡出檢查",bad ? "失敗":"完成");
+else if (props) console.log("道具與人形雙重檢查",bad ? "失敗":"完成");
 else if (edges) { console.log(`貼邊機位 ${all.length} 個，主角露出不到一半 ${bad} 處`); if (bad) process.exitCode = 1; }
 else console.log(`合計 ${all.length} 個機位：看不到主角 ${(all.filter(q => q.see < 0.2).length / all.length * 100).toFixed(1)}%，不到一半 ${(all.filter(q => q.see < 0.5).length / all.length * 100).toFixed(1)}%，白化開 ${(all.filter(q => q.waste > 0.1).length / all.length * 100).toFixed(1)}%\n沿牆走 ${beside.length} 個機位：看不到主角 ${(beside.filter(q => q.see < 0.2).length / Math.max(1, beside.length) * 100).toFixed(1)}%，白化開 ${(beside.filter(q => q.waste > 0.1).length / Math.max(1, beside.length) * 100).toFixed(1)}%\n壞點 ${[...all, ...beside].filter(q => q.rot).length} 處`);
-if (errors.length) { console.log('錯誤', errors); process.exitCode = 1; } await browser.close(); srv.stop(); if ((props || av.includes('--strict')) && bad) process.exitCode = 1;
+if (errors.length) { console.log('錯誤', errors); process.exitCode = 1; } await browser.close(); srv.stop(); if ((compare || props || av.includes('--strict')) && bad) process.exitCode = 1;

@@ -2,6 +2,8 @@
 
 ## 望雲村 V3
 
+[第三輪的石階和簷牆](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/REVIEW-V3.md)說明同樣的畫面差異可能來自兩種情況。實牆背面已有半截梁柱，讓穿牆的鏡頭看到整個街口有其必要。長擋土牆誤用巨石的淡出外框，則會把相鄰階梯的基座挖掉。以 `npm run camera -- --compare --shots shots/compare` 在同一幀交替讀值與留圖，對照人形、畫面改變面積和牆後露出的內容。
+
 先在同一機位畫完整主角，再畫完整場景，取人形像素比。同一機位還要只畫該件道具的索引範圍，測遮擋開關前後的覆蓋比。單看第一項會鼓勵抹掉整座井。靜止時遮擋與行走時的恢復要分開看。詳見[V3 巡場與複驗](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/REVIEW-V3.md)。
 
 > 2026-12-31 因《雨天決行》運鏡/物理提問而建。先做覆蓋審計，再補缺口。

@@ -6,7 +6,7 @@
 
 ## 從村口到客棧
 
-[83 秒連續有聲實錄](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/walk-v3.mp4) ｜ [61 秒挑水與各站側拍](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/chores-v3.mp4) ｜ [掌櫃細部動態](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/portrait-v3.mp4)
+[83 秒連續有聲實錄](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/walk-v3.mp4) ｜ [35 秒推車近繞與井前跟拍](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/cart-v3.mp4) ｜ [61 秒挑水與各站側拍](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/chores-v3.mp4) ｜ [掌櫃細部動態](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/portrait-v3.mp4)
 
 | 有聲實錄 | 畫面與聽點 |
 | --- | --- |
@@ -19,6 +19,8 @@
 
 [錄製程式](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tools/route-v3.mjs)以 `FPS=6 node tools/route-v3.mjs shots/walk` 跑建置版。只在開頭放置角色、指定時間及略過教學。用腳本輸入移動方向、鏡頭與交談，保留碰撞和換區，選項頁呼叫結束對話。這一段沒有拼接，保留 HUD。Chromium 軟體算圖，按遊戲時間每秒 30 步、取 6 張，768 × 432 共 498 張。Web Audio 在每格界線等畫面，同局輸出 32 kHz 雙聲道，未另配樂。這是開發中途的建置，早於最後的髮際、對話取景、地表、梅枝與招呼淡出返修。錄影幀率不代表實機性能。
 
+
+[補拍東街推車與井邊](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/cart-v3.mp4)用 `FPS=8 node tools/route-v3.mjs shots/cart --cart`。這一段同樣無剪接，768 × 432 共 280 格。第 0 至 5 秒從門柱旁繞到車輪、罈子和把手，再走回主街。第 12 至 24 秒從側後方看挑水嫂提兩桶，25 秒後跟著她走到花缸，最後靠近攤位。可聽見鐵砧、貨郎、井繩、兩次入水、澆花和孩子說話。這一輪重新拉開玩家與鏡頭的距離、轉向井側，沒有使用隱藏主角的檢查鏡頭。兩段影片分開拍攝。
 
 [原版客棧短片](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/inn-v2.mp4)與[V3 同機位客棧短片](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/inn-v3.mp4)都以 1280 × 720、每秒 8 格記錄走向顧長亭的四秒，兩段都無聲。下表為遊戲建置版保留介面的同機位影像，每張 960 × 540。[巡場腳本](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tools/survey-v3.mjs)使用中畫質，固定出生點、偏航、時辰和步數。草葉、粒子、人物閒置相位有隨機差異。兩輪對照分別取自 main 與 V3 開發中版本，因而能看到其後再修的握姿、井架或髮際。沒有補畫或替換遊戲內容。
 
@@ -68,6 +70,22 @@
 | 0.99 | [8%](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/plum/first-1.png) | [72%](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/plum/second-1.png) |
 
 [碰撞稽核](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tools/walls.mjs)原先假設望雲村先跑，載入順序改變後會在石匠村等待回村。現在每區明確進場。測量間距、角色半徑、聚類條件和結果門檻未變。兩村邊界總長 2,308 公尺，望雲村列出 0.5 米、石匠村 0.3 米疑似隱形牆。兩者均無連成 0.5 米的單段。最大重疊候選分別為 (45.8, 23.5) 0.75 平方米和 (−4.4, 7.4) 0.13 平方米。網格的膝胸高度投影會涵蓋外伸枝葉、支架或突出物。須逐點走查才能區分可接受的外伸和實際可穿入的實心物。
+
+## 從全圖統計回到牆邊
+
+[相機工具](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tools/camera.mjs)的「白化開」是多餘淡出警示，和室內曝光過白是兩種不同的測量。當關閉遮擋時人形本來就可見至少 95%，才比較同一格開關遮擋前後的畫面。若差異超過全畫面 10%，就記一筆。用 `npm run camera -- --compare --shots shots/compare` 同時保存對照及正式畫面。測試以外不會關掉遊戲的遮擋機制。
+
+- 祠堂西側 (−3.75, −16.5) 偏航 4.13。[同格參照](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/bank/bank-off.png)、[首次巡查](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/bank/bank-first.png)、[改後複驗](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/bank/bank-after.png)。原本 16.84 米長的擋土牆沿用孤石處理，整排磚連著階梯下的石砌一起不見。[區域模型](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/src/render/zoneview.ts)改以[擋土牆](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/src/render/see.ts)處理，只有擋到人的磚面在視線中讓開。原角度人形仍可見 100%，多餘淡出從 16.5% 變 0%。再到兩側各轉三向，六次主角露出 98.6% 至 100%。[正對牆時](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/bank/bank-obstructed.png)的局部開口仍有明顯網點，近距離美觀度待玩家複驗。
+- 另外六個角度在攝影機穿過建築實牆時仍有明顯變化。下表左邊可以看到屋內反面、截斷的梁或半扇窗。鏡頭位於空殼內，保留同棟牆體與附著物一起退去的處理，避免從屋內看到破面。這是現有實牆避障的取捨。若要改善進出邊界的觀感，還需追蹤慢轉時的簷角和柱影。
+
+| 村落與位置 | 偏航 | 略過遮擋作對照 | 遊戲遮擋開啟 |
+| --- | --- | --- | --- |
+| 望雲村 (−26, 7.75) | 2.56 | [參照](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/bank/shell0-off.png) | [變動 19.6%](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/bank/shell0-on.png) |
+| 望雲村 (−26, 7.75) | 0.20 | [參照](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/bank/shell1-off.png) | [變動 13.1%](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/bank/shell1-on.png) |
+| 石匠村 (6.5, 4) | 5.70 | [參照](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/bank/shell2-off.png) | [變動 39.5%](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/bank/shell2-on.png) |
+| 石匠村 (6.5, 4) | 0.99 | [參照](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/bank/shell3-off.png) | [變動 18.2%](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/bank/shell3-on.png) |
+| 石匠村 (2, −19) | 3.34 | [參照](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/bank/shell4-off.png) | [變動 37.3%](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/bank/shell4-on.png) |
+| 石匠村 (13.25, 7.25) | 0.20 | [參照](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/bank/shell5-off.png) | [變動 13.3%](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/bank/shell5-on.png) |
 
 ## 其他巡查界線
 
