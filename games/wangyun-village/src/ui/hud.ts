@@ -84,7 +84,9 @@ export class Hud {
     this.prompt.classList.toggle('hide', !tg); if (!tg) { this.mark.classList.add('hide'); return; }
     // 鍵鼠與手把：跟著目標頭上走，但整塊夾在畫面內。觸控：固定在拇指搆得到、按鈕不擋的地方，另在目標頭上點一個記號。
     const q = this.g.dir.project(this.v.set(tg.x, tg.y, tg.z)), W = innerWidth, H = innerHeight, tall = H > W, e = this.prompt, hw = e.offsetWidth / 2 + 10, eh = e.offsetHeight; let x = q.x, y = q.y - 6;
-    if (dev === 'touch') { const sw = this.rect('.tb[aria-label=right]'); /* 不壓到右手的按鈕；「換」學到第二式才有 */ x = tall ? Math.min(W / 2, (sw.width ? sw.left : W * 2) - hw - 4) : Math.min(W * 0.47, this.rect('.tb[aria-label=dodge]').left - hw - 4); y = tall ? this.rect('.tb[aria-label=drink]').top - 12 : H * 0.8; } else if (!q.on) { x = W / 2; y = H * 0.76; }
+    if (dev === 'touch') { const sw = this.rect('.tb[aria-label=right]'); /* 不壓到右手的按鈕；「換」學到第二式才有 */ x = tall ? Math.min(W / 2, (sw.width ? sw.left : W * 2) - hw - 4) : Math.min(W * 0.47, this.rect('.tb[aria-label=dodge]').left - hw - 4); y = tall ? this.rect('.tb[aria-label=drink]').top - 12 : H * 0.8; } else if (tg.kind === 'portal' && this.g.zone.kind === 'interior') {
+      x = W / 2; y = H * .87;
+    } else if (!q.on) { x = W / 2; y = H * 0.76; }
     x = Math.max(hw, Math.min(W - hw, x)); y = Math.max(eh + 10, Math.min(H * 0.9, y)); if (dev !== 'touch') for (const r of [this.vit, this.quest, ...this.cards.filter(c => !c.classList.contains('hide'))].map(c => c.getBoundingClientRect())) if (r.height && x - hw < r.right && x + hw > r.left && y - eh < r.bottom + 6) y = Math.max(y, r.bottom + eh + 14);
     this.at(e, x, y); this.mark.classList.toggle('hide', dev !== 'touch' || !q.on); if (dev === 'touch') this.at(this.mark, q.x, q.y);
   }

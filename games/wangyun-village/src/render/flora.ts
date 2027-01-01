@@ -5,6 +5,7 @@ import type { Zone } from '../data/schema.ts';
 import type { Plant, ZoneLayout } from '../sim/layout.ts';
 import { fbm, MASON } from '../sim/terrain.ts';
 import { LAYER } from './layers.ts';
+import { SIGHT } from './see.ts';
 import { patch, U } from './shared.ts';
 import { TILE_PARS } from './tilemat.ts';
 import { splat } from './ground.ts';
@@ -49,7 +50,7 @@ export function leafMaterials(atlas: THREE.Texture, nmap: THREE.Texture) {
 }
 export function trunkMaterial(tiles: { a: THREE.Texture; n: THREE.Texture }): THREE.MeshStandardMaterial {
   return patch(new THREE.MeshStandardMaterial({ roughness: 1 }), { key: 'trunk', uniforms: { tA: { value: tiles.a }, tN: { value: tiles.n }, uWet: U.uWet, uMoss: U.uMoss, uHero: U.uHero }, vPars: 'uniform vec3 uHero; attribute float aBend; attribute vec4 color; attribute vec4 aC; attribute float aL; varying vec4 vC; varying vec2 vM; varying float vL,vAo,vY,vCane;', vMain: `vC=aC; vM=uv; vL=aL; vAo=color.r; vY=position.y; vCane=aBend; ${WINDV('color.b,color.a*.34')} ${BEND}`,
-    fPars: `${TILE_PARS} uniform float uWet,uMoss,uSeeK; uniform vec3 uHero; varying vec4 vC; varying vec2 vM; varying float vL,vAo,vY,vCane; vec4 tCol; vec2 tNxy;`, fMap: `{ if(uSeeK>.01){ /* 樹幹擋在鏡頭與主角之間：整棵一起淡（實例顏色 1..2 帶著淡出值，見 Flora.veil）；竹叢只讓視線周圍的竿子化開 */ float f_=max(vColor.r-1.,1.-smoothstep(.45,1.2,length(vW-cameraPosition))); /* 緊貼鏡頭的不等整棵淡完，先化開 */ if(vCane>.5&&uHero.y>-50.){ vec3 e_=cameraPosition,s_=uHero+vec3(0.,1.05,0.)-e_; float t_=clamp(dot(vW-e_,s_)/dot(s_,s_),0.,1.); vec3 o_=vW-e_-s_*t_; o_.y*=.45; f_=max((1.-smoothstep(.5,1.,length(o_)))*smoothstep(.95,.86,t_),1.-smoothstep(.7,1.5,length(vW-e_))); } if(f_*uSeeK>fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*.96+.02) discard; } float l=floor(vL+.5); tCol=texture(tA,vec3(vM,l)); tNxy=texture(tN,vec3(vM,l)).ra*2.-1.; vec3 c=tCol.rgb*pow(vC.rgb,vec3(2.2)); float m=smoothstep(1.05-uMoss*.7,1.2-uMoss*.5,fbm3(vW.xz*2.+vW.y*.8)+.5*exp(-max(vY,0.)*.7)); if(l<${LAYER.linen}.-.5||l>${LAYER.linen}.+.5) c=mix(c,vec3(.075,.11,.035),m*.6); diffuseColor.rgb=c*(1.-.35*uWet)/vColor.rgb; }`,
+    fPars: `${TILE_PARS} uniform float uWet,uMoss,uSeeK; uniform vec4 uSee; uniform vec3 uHero; varying vec4 vC; varying vec2 vM; varying float vL,vAo,vY,vCane; vec4 tCol; vec2 tNxy;`, fMap: `{ if(uSeeK>.01){ ${SIGHT} float f_=localFade*(vCane>.5?1.:vColor.r-1.); if(f_*uSeeK>fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*.96+.02) discard; } float l=floor(vL+.5); tCol=texture(tA,vec3(vM,l)); tNxy=texture(tN,vec3(vM,l)).ra*2.-1.; vec3 c=tCol.rgb*pow(vC.rgb,vec3(2.2)); float m=smoothstep(1.05-uMoss*.7,1.2-uMoss*.5,fbm3(vW.xz*2.+vW.y*.8)+.5*exp(-max(vY,0.)*.7)); if(l<${LAYER.linen}.-.5||l>${LAYER.linen}.+.5) c=mix(c,vec3(.075,.11,.035),m*.6); diffuseColor.rgb=c*(1.-.35*uWet)/vColor.rgb; }`,
     fRough: 'roughnessFactor=mix(tCol.a,tCol.a*.45,uWet);', fNormal: 'normal=bumpN(normal,-vViewPosition,vM,tNxy,1.);', fAO: '{ float a_=vAo*vAo; reflectedLight.indirectDiffuse*=a_; reflectedLight.indirectSpecular*=a_*a_; }' });
 }
 interface Species { trunk?: THREE.BufferGeometry; leaf?: THREE.BufferGeometry; trunk_lo?: THREE.BufferGeometry; leaf_lo?: THREE.BufferGeometry }
@@ -87,7 +88,7 @@ export class Flora {
   private pool(key: string, geo: THREE.BufferGeometry, mat: THREE.Material, cap: number, cast: boolean): Pool { let p = this.pools.get(key); if (!p) { const im = new THREE.InstancedMesh(geo, mat, cap); im.count = 0; im.frustumCulled = false; im.castShadow = cast; im.receiveShadow = true; if (mat !== this.mats.trunk) im.customDepthMaterial = this.mats.depth; else { im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); im.instanceColor.setUsage(THREE.DynamicDrawUsage); } im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(im); p = { mesh: im, n: 0 }; this.pools.set(key, p); } return p; }
   static mat(i: Item, m = new THREE.Matrix4()) { return m.compose(P.set(i.x, i.y, i.z), Q.setFromEuler(E.set(i.tx, i.rot, i.tz)), SC.set(i.s, i.s, i.s)); }
   add(i: Item) { const t: Tree = { ...i, m: Flora.mat(i), v: 0, at: null, i: 0 }; this.trees.push(t); if (this.sp[i.sp]?.trunk && !i.sp.startsWith('bamboo')) this.boles.push(t); }
-  /** 每格更新：樹幹擋在鏡頭與主角之間、或貼在鏡頭前，整棵樹幹一起淡掉（只挖視線那一段會剩半截浮在空中）。 */
+  /** 每格更新：樹幹擋在鏡頭與主角之間、或貼在鏡頭前，更新局部遮擋的淡入淡出係數。 */
   veil(eye: THREE.Vector3, hero: THREE.Vector3, dt: number, on: boolean) {
     const dirty = new Set<Pool>(), k = Math.min(1, dt * 7), kIn = Math.min(1, dt * 20); /* 淡掉要快（流光時鏡頭一格就甩出半公尺），長回來可以慢 */ VA.copy(hero); VA.y += 1.05; VB.copy(VA).sub(eye); const L = Math.max(0.01, VB.lengthSq());
     for (const t of this.boles) {

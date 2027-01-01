@@ -42,7 +42,7 @@ export function tileMaterial(tiles: { a: THREE.Texture; n: THREE.Texture }, opt:
     fNormal: `if(!tTri) normal=bumpN(normal,-vViewPosition,vM,tNxy,1.0-.5*tMoss); else normal=normalize(normal+(viewMatrix*vec4(tTn,0.)).xyz*(1.1-.5*tMoss));`,
     fAO: `{ float ao_=vT.y/255.; ao_=ao_*ao_*.6+ao_*.4; reflectedLight.indirectDiffuse*=ao_; reflectedLight.indirectSpecular*=ao_*ao_; reflectedLight.directDiffuse*=mix(1.,ao_,.35);${opt.interior ? '' : ' reflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(mix(.45,1.8,tWet))); /* 遠處瓦稜的高光只有一個像素寬，不壓住會滿屋頂閃白點 */'} }`,
     fEmis: `{ float e_=vT.w/50.; totalEmissiveRadiance=vec3(0.); if(e_>.02){ float f_=.92+.08*sin(uTime*7.+vW.x*3.+vW.z*5.), w_=fbm3(vec2((vW.x+vW.z)*1.9,vW.y*2.3)),nv_=clamp(dot(normal,normalize(vViewPosition)),0.,1.); vec3 k_=vec3(0.),add_=vec3(0.);
-      if(e_>2.4) { float q_=(e_-2.)*${opt.interior ? 'mix(.55,1.,uLamp)' : 'uLamp'}; k_=vec3(1.,.36,.10)*q_*(1.3+2.6*nv_); /* 紙燈籠：燭火在中央透出暖黃，邊緣是紙色 */ add_=vec3(1.9,.72,.17)*pow(nv_,3.)*q_*.46; } else if(e_>1.5) k_=vec3(1.,.62,.30)*2.6*${opt.interior ? 'mix(.5,1.,uLamp)' : 'uLamp'}; else k_=${opt.interior ? 'uWin*(.75+.5*w_)' : 'mix(vec3(.95,.45,.12),vec3(1.,.62,.27),smoothstep(.25,.75,w_))*(.45+.8*w_)*uLamp*2.6'}*e_;
+      if(e_>2.4) { float q_=(e_-2.)*${opt.interior ? 'mix(.55,1.,uLamp)' : 'uLamp'}; k_=vec3(1.,.36,.10)*q_*(1.3+2.6*nv_); /* 紙燈籠：燭火在中央透出暖黃，邊緣是紙色 */ add_=vec3(1.9,.72,.17)*pow(nv_,3.)*q_*.46; } else if(e_>1.5) k_=vec3(1.,.62,.30)*2.6*${opt.interior ? 'mix(.5,1.,uLamp)' : 'uLamp'}; else k_=${opt.interior ? 'uWin*(.46+.32*w_)*(.84+.16*smoothstep(.5,2.4,vW.y))' : 'mix(vec3(.95,.45,.12),vec3(1.,.62,.27),smoothstep(.25,.75,w_))*(.45+.8*w_)*uLamp*2.6'}*e_;
       totalEmissiveRadiance=(diffuseColor.rgb*k_+add_)*f_; } }`,
   });
 }

@@ -53,6 +53,40 @@ void lay(float l,vec2 uv,float w,inout vec4 A,inout vec2 N,inout float H){ if(w<
   vec3 gn=abs(normalize(cross(dFdx(vW),dFdy(vW)))); float fw_=smoothstep(.66,.80,nw.y), steep=max(smoothstep(.80,.62,nw.y+(mid-.5)*.16),smoothstep(.60,.40,gn.y)*fw_); /* 面法線每個三角形跳一次，只在平滑法線量不出陡面的崖腳才用 */
   if(steep>.01){ vec3 b=mix(abs(nw),gn,gn.y<.6? fw_ : 0.); vec4 c,c2; vec2 cn,cn2; float bx=smoothstep(.36,.64,b.x/(b.x+b.z+1e-4)); cliffAt(vW.xy,mid,nw.y,c,cn); cliffAt(vW.zy,mid,nw.y,c2,cn2); c=mix(c,c2,bx); cn=mix(cn,cn2,bx); /* 兩個投影面要漸變相接，硬切會在崖面留一條直縫 */ A=mix(A,c,steep); N=mix(N,cn*1.15,steep); }
   ${kind === 'arena' ? 'float rr=length(p); if(rr<17.4){ float bnd=smoothstep(.34,.28,abs(rr-7.2))+smoothstep(.30,.24,abs(rr-14.6))+smoothstep(2.35,2.28,rr)*.6; vec4 bc=texture(tA,vec3(vec2(atan(p.x,p.y)*rr/1.6,rr/1.6),'+L.block+'.)); A.rgb=mix(A.rgb,bc.rgb*vec3(.62,.66,.70),clamp(bnd,0.,1.)); float cr=abs(vn(p*.42+3.)-.5); A.rgb*=mix(.45,1.,smoothstep(.0,.022,cr+ (vn(p*3.)-.5)*.012)); float mo=smoothstep(.52,.72,fbm3(p*.5+20.)+.18*smoothstep(8.,17.,rr)); A.rgb=mix(A.rgb,vec3(.055,.075,.035),mo*.62); }' : ''}
+  // 石板原來只有一套固定比例。保留縫的位置，用兩個不同尺度的侵蝕、苔色打散週期。
+  float pore = vn(p * 5.3 + 2.8);
+  float wearStone = smoothstep(.38,.71,.46*mid + .36*big + .18*pore)*s_.y;
+  A.rgb *= mix(vec3(1.),vec3(.79,.85,.81),wearStone);
+  A.a = mix(A.a,.64,wearStone);
+  ${kind === 'village' ? `
+    // 井邊積濕，水腳過處留下斷續的兩排深色水痕，避開正中央的腳步。
+    vec2 well = p - vec2(3.6,-3.2);
+    float edge = length(well) + .54*(mid-.5) + .16*(pore-.5);
+    float splash = 1.-smoothstep(1.04,1.86,edge);
+    float trail = abs(abs(well.x+.09*sin(well.y*4.))-.51);
+    float drops = (1.-smoothstep(.01,.18,trail))*smoothstep(.42,.72,pore)
+                * smoothstep(1.,1.4,well.y)*(1.-smoothstep(5.5,6.,well.y));
+    float damp = max(splash,drops*.72);
+    A.rgb *= mix(vec3(1.),vec3(.50,.60,.61),damp);
+    A.a = mix(A.a,.36,damp);
+    // 東口碎石道兩側的車轍，進廣場後收掉。
+    float rut = abs(abs(p.y-.12*sin(.45*p.x))-.68);
+    float wheel = smoothstep(6.,11.,p.x)*(1.-smoothstep(.04,.23,rut))*s_.x;
+    A.rgb *= 1.-wheel*(.07+.28*mid);
+  ` : kind === 'trail' ? `
+    float soil = smoothstep(.5,.77,mid*.62+pore*.38)*s_.x;
+    A.rgb *= mix(vec3(1.),vec3(.79,.70,.56),soil);
+  ` : kind === 'mason' ? `
+    float chalk = s_.z*smoothstep(.45,.72,mid*.6+pore*.4);
+    A.rgb = mix(A.rgb,vec3(.49,.44,.36),.22*chalk);
+  ` : `
+    // 石環中殘存的銅嵌線，缺口和磨蝕沿用石紋，在遠處用導數收邊。
+    float groove = min(abs(rr-7.2),abs(rr-14.6));
+    float aa = max(.005,fwidth(rr));
+    float brass = (1.-smoothstep(.012,.025+aa,groove))*smoothstep(.25,.64,mid*.67+pore*.33);
+    A.rgb=mix(A.rgb,vec3(.38,.24,.095),.70*brass);
+    A.a=mix(A.a,.36,brass);
+  `}
   float ed=s_.x*(1.-s_.x)*4.; A.rgb*=1.-.22*ed*mid; A.rgb*=.80+.42*big; tNxy=N; tR=A.a; tPud=uWet*smoothstep(.54,.68,fbm3(p*.42+31.)*(.72+.5*max(s_.x,s_.y)))*smoothstep(.93,.98,nw.y); A.rgb*=1.-.45*uWet; A.rgb=mix(A.rgb,A.rgb*.42,tPud); diffuseColor.rgb=A.rgb; gU=p/3.; }`,
     fRough: 'roughnessFactor=mix(clamp(tR,.35,1.),mix(.46,.11,tPud),uWet);', fNormal: 'normal=bumpN(normal,-vViewPosition,gU,tNxy*(1.-tPud)+tPud*.16*vec2(vn(vW.xz*8.+vec2(uTime*2.1,-uTime*1.3))-.5,vn(vW.zx*8.+vec2(-uTime*1.7,uTime*2.4)+17.)-.5)+rip(vW.xz)*uWet*(.25+.75*tPud),.9);',
     // 貼地看積水，倒映的是樹與屋腳而不是整片天光

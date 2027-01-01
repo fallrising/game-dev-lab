@@ -1,8 +1,8 @@
-// 室內：北、東、西三面牆與梁架；南牆與屋頂只投影不顯示，讓陽光從窗格落進屋裡。
+// 室內：四面牆與梁架，外加只投影的遮光殼，讓陽光從窗格落進屋裡。
 // 每間屋子各有一份設定（牆身、裙板、地面、屋頂、窗型、燈具），走進門就認得出是誰家。
 import type * as THREE from 'three';
 import type { Zone } from '../data/schema.ts';
-import { lattice, lantern, leaf, type Out } from './arch.ts';
+import { roof, lattice, lantern, leaf, type Out } from './arch.ts';
 import { FLAG_LINING, Kit, S, type Surf } from './kit.ts';
 import { OUTSIDE } from './camera.ts';
 
@@ -82,7 +82,7 @@ function stairwell(k: Kit, out: Out, hd: number, H: number, R: Room, wood: Surf,
  * 只畫內面，與房殼合批，不參與投影、碰撞或牆面淡出。樓上須留出完整樓梯井。
  */
 function lining(k: Kit, R: Room, hw: number, hd: number, upstairs: boolean) {
-  const from = k.n, x = hw + OUTSIDE + 0.5, z = hd + (upstairs ? WELL.land + WELL.n * WELL.run + 0.7 : OUTSIDE + 0.5);
+  const from = k.n, x = hw + OUTSIDE + 0.5, z = hd + (upstairs ? WELL.land + WELL.n * WELL.run + 0.7 : 6.6);
   const ceiling = R.H + 1.1, height = ceiling + (upstairs ? WELL.n * WELL.rise + 0.25 : 0.06);
   const wood = S('timber', R.dark), deck = S(R.floor === 'board' ? 'floor' : R.floor === 'earth' ? 'dirt' : 'flag', R.fc[0]);
   const floor = (a: number, b: number, end: number) => k.quad([[a, -0.02, end], [b, -0.02, end], [b, -0.02, -z], [a, -0.02, -z]], deck);
@@ -107,6 +107,55 @@ function lining(k: Kit, R: Room, hw: number, hd: number, upstairs: boolean) {
     k.in(0, 0, s * z, s > 0 ? Math.PI : 0, () => panel(x));
   }
   for (let i = from; i < k.n; i++) k.at[i * 4] = k.at[i * 4]! | FLAG_LINING;
+}
+
+/** 門外先接石徑、低院牆和一間偏廂。鏡頭平移時門柱、院牆和遠景各按真實深度移動。
+ * 獨立於碰撞，仍屬南牆，從屋外倒看時跟著南牆退開。 */
+function yard(k: Kit, hd: number, style: string) {
+  const farm = style === 'farm', temple = style === 'shrine';
+  const timber = S('timber', temple ? '#954735' : '#674735');
+  const stone = S('block', '#88877c'), cap = S('block', '#49565a');
+  const paper = S('plaster_worn', farm ? '#bea584' : '#d4c6ab');
+  const tones = ['#acaa9a', '#a4a292', '#939688', '#b7b2a1', '#96968a'];
+  k.in(0, 0, hd, 0, () => {
+    // 為門洞補內側厚度和收口，落差由兩道青石踏步接住。
+    for (const side of [-1, 1]) {
+      k.box(.64 * side, 1.31, .13, .10, 2.52, .23, timber, { bevel: .012 });
+      k.box(.64 * side, .15, .16, .18, .28, .29, stone, { bevel: .02 });
+    }
+    k.box(0, .032, .36, 2.15, .075, .41, stone, { bevel:.014 });
+    k.box(0, -.015, .74, 2.42, .09, .36, stone, { bevel:.012 });
+    k.box(0, -.11, 3.45, 12, .16, 6.2, S('dirt', '#766d55'));
+    for (let row=0; row<11; row++) for(let col=-6; col<=6; col++) {
+      const x = (col + (row%2)*.5)*.81, z = 1.15+row*.45;
+      k.box(x, -.035, z, .802, .084, .443, S('flag',tones[(row*13+col*col)%5]!), { bevel:.009, skip:'y' });
+    }
+    // 檐下掛燈，對著門縫留出側巷。不同住家讓出不同側。
+    const side = farm || style==='shop' ? 1 : -1;
+    k.in(side * 1.98, 0, 5.12, Math.PI, () => {
+      k.box(0, 1.27, 0, 4.36, 2.54, .22, paper);
+      k.box(0, .28, .12, 4.42, .56, .12, stone);
+      for(const x of [-2,0,2]) k.box(x, 1.26, .16, .14, 2.52, .15, timber, {bevel:.012});
+      for(const x of [-1,1]) k.in(x,1.43,.15,0,()=>windowOf(k, temple?'step':'grid',1.5,1.1,'#604333'));
+      for(const y of [.63,2.23]) k.box(0,y,.22,4.4,.12,.13,timber);
+      roof(k,{w:5.2,d:2.2,y:2.52,h:.82,up:.15,kind:farm?'thatch':'tile',tile:'#455259',gableWall:paper});
+      lantern(k, side*1.63,1.81,.77,{ s:.8, string:.46, c:'#ac4027', e:3 });
+    });
+    k.in(-side*2.5,0,3.77,0,()=>{
+      k.box(0,.51,0,3.7,1.02,.22,paper);
+      for(const y of [.12,1.03]) k.box(0,y,0,3.8,.15,.34,y<1?stone:cap,{bevel:.02});
+      for(const x of [-1.78,1.78]) k.box(x,.59,0,.21,1.18,.31,stone,{bevel:.015});
+      for(let j=0;j<14;j++) {
+        const x=.24*j-1.47, h=1.65+.78*Math.sin(j*3.21)+.4*Math.cos(j*6.2);
+        const stalk=S('bamboo',j%2?'#66724b':'#818257');
+        k.tube([[x,0,.4],[x+.18,1.35,.42],[x+.45,h+1,.53]],.038,7,stalk);
+        for(let i=0;i<5;i++){
+          const a=x+.21+.042*i, y=1.18+h*i/5, d=(i%2?1:-1)*.45;
+          k.quad([[a,y,.36],[a+d*.42,y+.15,.35],[a+d,y+.14,.36],[a+d*.44,y+.07,.36]],stalk);
+        }
+      }
+    });
+  });
 }
 
 export function interior(k: Kit, zone: Zone, out: Out): THREE.BufferGeometry {
@@ -138,10 +187,10 @@ export function interior(k: Kit, zone: Zone, out: Out): THREE.BufferGeometry {
   for (const s of [-1, 1]) k.box(0, H + 0.2, s * hd, hw * 2, 0.44, 0.07, R.log ? R.wall : S('plank', R.dark, { ao: 0.6 }), { skip: 'xXyY' });
   // 南牆：大門居中、兩側窗
   for (const s of [-1, 1]) k.in(s * hw, H + 0.35, 0, -s * Math.PI / 2, () => k.poly([[-hd, -0.35, 0], [hd, -0.35, 0], [0, 0.66, 0]], R.wall, [0, 0, 1])); const dw = 2.4, sw = hw - dw / 2, np = Math.max(1, Math.round(sw / 2.2)), pw2 = sw / np, sy = Math.min(R.win.y, 1.9), sWin: Win = st === 'smithy' ? 'grid' : R.win.st;
-  for (const s of [-1, 1]) for (let i = 0; i < np; i++) { const x = s * (dw / 2 + (i + 0.5) * pw2); k.in(x, 0, hd, Math.PI, () => panel(pw2, sWin, i, sy)); out.shafts.push([x, sy, hd - 0.08, Math.min(R.win.W, pw2 - 0.5), st === 'smithy' ? 1.0 : R.win.h]); } for (const s of [-1, 1]) { post(s * dw / 2, hd); post(s * hw, hd); }
+  for (const s of [-1, 1]) for (let i = 0; i < np; i++) { const x = s * (dw / 2 + (i + 0.5) * pw2); k.in(x, 0, hd, Math.PI, () => panel(pw2, sWin, i, sy)); out.shafts.push([x, sy, hd - 0.08, Math.min(R.win.W, pw2 - 0.5), st === 'smithy' ? 1.0 : R.win.h]); } for (const s of [-1, 1]) { post(s * dw / 2, hd); }
   k.in(0, 0, hd, Math.PI, () => { const dh = Math.min(H - 0.84, 2.6); k.box(0, (H + dh) / 2, 0, dw, H - dh, 0.08, R.wall, { skip: 'xXyYz' }); k.box(0, dh, 0.03, dw, 0.14, 0.14, wood, { bevel: 0.012, skip: 'z' }); for (const s of [-1, 1]) { k.in(s * 0.86, 0.1, 0.0, 0, () => leaf(k, 0.52, dh - 0.18, R.wood, 1)); } if (!zone.layout.up) for (const s of [-1, 1]) k.in(s * 0.6, 0.1, 0.0, s * -1.2, () => k.in(-s * 0.3, 0, 0, 0, () => leaf(k, 0.58, dh - 0.18, R.wood, 1))); });
   k.box(0, 0.05, hd + 0.02, 2.4, 0.12, 0.22, dark, { bevel: 0.015 }); doorway(k, out, hd, Math.min(H - 0.84, 2.6)); if (zone.layout.up) stairwell(k, out, hd, H, R, wood, dark);
-  if (!zone.layout.up) out.shafts.push([0, 1.35, hd - 0.05, 1.7, 2.3]);
+  if (!zone.layout.up) { yard(k, hd, st); out.shafts.push([0, 1.35, hd - 0.05, 1.06, 2.3]); }
   // 燈
   for (const [x, z, kd] of R.lamps) { const y = kd === 'oil' ? Math.min(H - 0.62, 2.42) : H - (H < 3.2 ? 0.86 : 0.98), str = H - y - 0.03; if (kd === 'hex') hexlamp(k, x, y, z, str - 0.3); else if (kd === 'oil') oillamp(k, out, x, y, z, H + 0.1); else lantern(k, x, y, z, { s: 1.05, string: str - 0.2, c: kd === 'red' ? '#b8462c' : '#e0cda0', e: kd === 'red' ? 3 : 2 }); const p = k.world(x, y + (kd === 'oil' ? 0.22 : -0.1), z); out.lamps.push({ x: p.x, y: p.y, z: p.z, c: kd === 'red' ? '#ffa75c' : kd === 'oil' ? '#ff9c50' : '#ffc081', i: kd === 'oil' ? 8 : st === 'home' ? 12 : 9.5, r: st === 'home' || st === 'smithy' ? 9 : 7.5, night: false }); }
   // 匾額

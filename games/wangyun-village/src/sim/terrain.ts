@@ -49,8 +49,9 @@ function villageGround(x: number, z: number): number {
   if (z > 24) { const t = (z - 25) / 3.1, step = Math.floor(t) + smooth(0.72, 1, fract(t)); y += Math.max(0, step + 0.5) * 0.62 * smooth(24, 26, z) * smooth(5.4, 9.5, Math.hypot(x - 17, z - 29)); }
   { const f = 1 - smooth(5, 8.5, Math.hypot(x - 17, z - 29)); if (f > 0) y += (-0.1 - y) * f; } // 老農家的宅基是整平的，屋簷才不會一頭高一頭低
   if (Math.abs(x - PIER.x) < 2.8 && z > PIER.z0 - 3.6) y += (0.17 - y) * (1 - smooth(1.4, 2.8, Math.abs(x - PIER.x))) * smooth(PIER.z0 - 3.6, PIER.z0 - 0.6, z) * (1 - smooth(PIER.z0 + 0.3, PIER.z0 + 1.4, z)); // 碼頭前墊高的引道，與木板齊平
-  const r = rim(x, z); if (r > 0) { const cut = lane(x, z); y += (r * (1 - cut * 0.55) + 1.3 * smooth(FOOT, FOOT + 0.8, r) * (1 - cut)) * smooth(2.6, 5, rd); } // 溪水與道路把山切開
-  if (x > 44) { const dz = z - roadEW(x); y += SLIDE.h * (dz < 0 ? 1.35 : 1) * Math.exp(-(((x - SLIDE.x) / 1.9) ** 2)) * (1 - smooth(3.4, 6.4, Math.abs(dz))); }
+  const r = rim(x, z); if (r > 0) { // 官道塌方以外逐漸回到山脊，避免將道路的窄剖面一直拉到遠景峰頂。
+    const cut = lane(x, z) * (1 - smooth(49, 64, x)); y += (r * (1 - cut * 0.55) + 1.3 * smooth(FOOT, FOOT + 0.8, r) * (1 - cut)) * smooth(2.6, 5, rd); } // 溪水與道路把山切開
+  if (x > 44) { const dz = z - roadEW(x); y += SLIDE.h * (1.35 - .35 * smooth(-1.4, .85, dz)) * Math.exp(-(((x - SLIDE.x) / 1.9) ** 2)) * (1 - smooth(3.4, 6.4, Math.abs(dz))); }
   return y;
 }
 const onBridge = (x: number, z: number) => Math.abs(x - BRIDGE.x) < BRIDGE.w / 2 && Math.abs(z - BRIDGE.z) < BRIDGE.len / 2 + 0.4;

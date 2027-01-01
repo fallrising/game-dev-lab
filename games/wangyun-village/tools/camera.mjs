@@ -8,7 +8,7 @@ import { mkdirSync } from 'node:fs';
 import { open, serve, stage } from './browser.mjs';
 
 const av = process.argv.slice(2), opt = (k, d) => { const i = av.indexOf('--' + k); return i < 0 ? d : av[i + 1]; };
-const edges = av.includes('--edges');
+const edges = av.includes('--edges'), props = av.includes('--props');
 // 從全量掃描抽出的貼邊情境。方向編號與預設的八向掃描一致。
 const trouble = {
   village: [[-47.25, -35.25, 5, 6, 7], [-44.25, -40.75, 4, 5, 6], [-39.75, -39.5, 4, 5]],
@@ -30,6 +30,32 @@ await S.ev(() => {
   const shotOf = () => { const s = gfx.sky.sun.shadow, au = s.autoUpdate; s.autoUpdate = false; r.setRenderTarget(rt); r.setClearColor(0, 1); r.clear(); r.render(gfx.scene, gfx.camera); r.readRenderTargetPixels(rt, 0, 0, W, H, px); r.setRenderTarget(null); s.autoUpdate = au; return px.slice(); };
   /** 化開的總開關是各材質共用的 uniform，從任何一個已編譯的材質拿；沒有這個開關的舊版一律回傳 0。 */
   const master = () => { let K = null; gfx.scene.traverse(o => { if (!K && o.isMesh) for (const m of [o.material].flat()) K ??= r.properties.get(m)?.uniforms?.uSeeK ?? null; }); return K; };
+  // 量道具自身的覆蓋率：同一相機、同一份正式材質，單獨畫出該件的索引範圍。
+  // 關閉遮擋取得分母，開啟後再數一次。保留所有物件的主角測量另由 probe() 執行。
+  w.coverage = ([kind,x,z]) => {
+    const v=w.dir.view, K=master(), k=K.value, scene=gfx.scene;
+    const mesh=v.group.children.find(m=>m.geometry?.userData?.props?.some(p=>p.kind===kind && p.x===x && p.z===z));
+    if(!mesh) throw Error('Missing prop mesh '+kind);
+    const geo=mesh.geometry, range=geo.userData.props.find(p=>p.kind===kind && p.x===x && p.z===z);
+    const hide=[], original={...geo.drawRange}, bg=scene.background;
+    const area=()=>{
+      r.setRenderTarget(rt); r.setClearColor(0,0); r.clear();
+      r.render(scene,gfx.camera); r.readRenderTargetPixels(rt,0,0,W,H,px);
+      let n=0; for(let i=3;i<px.length;i+=4) if(px[i]) n++;
+      return n;
+    };
+    try {
+      scene.background=null;
+      for(const m of [...scene.children,...v.group.children]) if(m!==v.group && m!==mesh && !m.isLight && m.visible) { hide.push(m); m.visible=false; }
+      geo.setDrawRange(range.start,range.count);
+      K.value=0; const whole=area(); K.value=k;
+      return {whole,retained:area()/Math.max(whole,1)};
+    } finally {
+      r.setRenderTarget(null); r.setClearColor(0,1); scene.background=bg;
+      geo.setDrawRange(original.start,original.count); K.value=k;
+      for(const m of hide) m.visible=true;
+    }
+  };
   w.waste = all => { const K = master(); if (!K) return 0; const k = K.value; K.value = 0; const see = count(false) / Math.max(1, all), a = shotOf(); K.value = k; const b = shotOf(); if (see < 0.95) return 0; let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 36) n++; return n / (W * H); };
   /** 直接讀場景緩衝（半精度浮點、含多重取樣），數負值與無效值。 */
   let buf = null; w.rot = () => { const t = gfx.rt; r.setRenderTarget(t); r.setClearColor(0, 1); r.clear(); r.render(gfx.scene, gfx.camera); buf ??= new Uint16Array(t.width * t.height * 4); r.readRenderTargetPixels(t, 0, 0, t.width, t.height, buf); r.setRenderTarget(null); let n = 0; for (let i = 0; i < buf.length; i += 4) for (let k = 0; k < 3; k++) { const v = buf[i + k]; if (v > 0x8400 || (v & 0x7c00) === 0x7c00) { n++; break; } } return n; };
@@ -50,6 +76,19 @@ const all = [], beside = []; await S.clock('11:30');
 for (const z of ZONES) {
   await S.goto(z, start[z]); await page.waitForFunction(q => window.__wy.game.core.state.zone === q && window.__wy.game.mode === 'play', z); await S.step(6, 1 / 30, true); const list = edges ? [] : await S.ev(n => window.__wy.spots(n), N), got = [], side = [];
   const look = (x, z, yaw, first) => S.ev(([x, z, yaw, first, silhouette]) => { const w = window.__wy, g = w.game, p = g.battle.player; g.battle.foes.length = 0; p.x = x; p.z = z; p.vx = p.vz = 0; g.battle.sync(); const r = w.dir.rig; r.yaw = yaw; r.pitch = 0.16; r.wantDist = 4.4; r.cut(); w.step(1 / 30, 12, first); /* 剛換位置要真的畫過一格，骨架才跟上 */ w.gfx.scene.updateMatrixWorld(true); return w.probe(silhouette); }, [x, z, yaw, first, edges]);
+  if (props) {
+    for (const [kind,cx,cz,x,pz,yaw] of [
+      ['well',3.6,-3.2,3.6,-1.18,Math.PI], ['stall',5.6,3.9,4.1,2.45,.8], ['cart',26.6,4.3,25,4.3,1.57]
+    ]) {
+      for (const turn of [0,-.45,.45,Math.PI]) {
+        const q=await look(x,pz,yaw+turn,true);
+        const a=await S.ev(p=>window.__wy.coverage(p),[kind,cx,cz]);
+        console.log(kind,turn,'人形',q.see.toFixed(3),'道具',a.retained.toFixed(3),'原始像素',a.whole);
+        if(q.all<30 || q.see<.5 || a.whole<40 || a.retained<(turn===Math.PI?.99:.65)) process.exitCode=1;
+      }
+    }
+    break;
+  }
   if (edges) {
     if (!trouble[z]) throw new Error('沒有指定的貼邊機位 ' + z);
     for (const [x, zz, ...ids] of trouble[z]) for (const i of ids) {
@@ -104,6 +143,7 @@ for (const z of ZONES) {
   for (const q of [...got, ...side].filter(q => q.rot).slice(0, 6)) console.log(`   壞點：(${q.x}, ${q.z}) 偏航 ${q.yaw.toFixed(2)}，${q.rot} 個像素`);
   console.log(`   俯仰掃過整段：${sweep.map(([a, d]) => `${Math.round(a * 57.3)}°/${d}`).join('　')}`);
 }
-if (edges) { console.log(`貼邊機位 ${all.length} 個，主角露出不到一半 ${bad} 處`); if (bad) process.exitCode = 1; }
+if (props) console.log("道具與人形雙重檢查",process.exitCode ? "失敗":"完成");
+else if (edges) { console.log(`貼邊機位 ${all.length} 個，主角露出不到一半 ${bad} 處`); if (bad) process.exitCode = 1; }
 else console.log(`合計 ${all.length} 個機位：看不到主角 ${(all.filter(q => q.see < 0.2).length / all.length * 100).toFixed(1)}%，不到一半 ${(all.filter(q => q.see < 0.5).length / all.length * 100).toFixed(1)}%，白化開 ${(all.filter(q => q.waste > 0.1).length / all.length * 100).toFixed(1)}%\n沿牆走 ${beside.length} 個機位：看不到主角 ${(beside.filter(q => q.see < 0.2).length / Math.max(1, beside.length) * 100).toFixed(1)}%，白化開 ${(beside.filter(q => q.waste > 0.1).length / Math.max(1, beside.length) * 100).toFixed(1)}%\n壞點 ${[...all, ...beside].filter(q => q.rot).length} 處`);
 if (errors.length) { console.log('錯誤', errors); process.exitCode = 1; } await browser.close(); srv.stop(); if (av.includes('--strict') && bad) process.exitCode = 1;
