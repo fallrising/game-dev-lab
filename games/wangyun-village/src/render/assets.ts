@@ -16,7 +16,20 @@ export class Assets {
     let p = this.cache.get(key) as Promise<T> | undefined; if (p) return p;
     this.total++; p = f().finally(() => { this.loaded++; this.onProgress(this.loaded / Math.max(1, this.total)); }); this.cache.set(key, p); return p;
   }
-  glb(path: string): Promise<GLTF> { return this.once(path, () => this.gltf.loadAsync(url(path))); }
+  glb(path: string): Promise<GLTF> {
+    return this.once(path, async () => {
+      const src = url(path);
+      if (import.meta.env.PROD && typeof DecompressionStream !== 'undefined') {
+        const response = await fetch(src + '.dfl');
+        if (response.ok && response.body) {
+          const stream = response.body.pipeThrough(new DecompressionStream('deflate'));
+          const buffer = await new Response(stream).arrayBuffer();
+          return this.gltf.parseAsync(buffer, src.slice(0, src.lastIndexOf('/') + 1));
+        }
+      }
+      return this.gltf.loadAsync(src);
+    });
+  }
   tex(path: string, srgb = true): Promise<THREE.CompressedTexture> { return this.once(path, async () => { const t = await this.ktx.loadAsync(url(path)); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4; t.flipY = false; t.needsUpdate = true; return t; }); }
   /** 逐層載入後併成一張壓縮貼圖陣列；drop 捨去最高的幾級 mip（低畫質省記憶體）。 */
   tileArrays(drop = 0, aniso = 8): Promise<{ a: THREE.Texture; n: THREE.Texture }> {

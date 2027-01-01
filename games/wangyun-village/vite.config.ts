@@ -1,10 +1,11 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
+import { packModels } from './tools/pack-models.ts';
 import { yamlData } from './tools/yaml-data.ts';
 
 export default defineConfig({
   base: './',
-  plugins: [yamlData(fileURLToPath(new URL('./data', import.meta.url)))],
+  plugins: [packModels(fileURLToPath(new URL('./public', import.meta.url))), yamlData(fileURLToPath(new URL('./data', import.meta.url)))],
   build: {
     target: 'es2022', chunkSizeWarningLimit: 1200, assetsInlineLimit: 2048,
     rollupOptions: { output: { manualChunks: (id: string) => (id.includes('node_modules/three') ? 'three' : undefined) } },

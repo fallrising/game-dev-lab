@@ -8,6 +8,7 @@ import { AnimLib } from '../src/render/anim.ts';
 import { heldMaterial } from '../src/render/held.ts';
 import { WaterYoke } from '../src/render/water.ts';
 import { advance, START_CLOCK } from '../src/sim/clock.ts';
+import { layoutOf } from '../src/sim/layout.ts';
 import { npcPose, WATER_PERIOD } from '../src/sim/schedule.ts';
 import { DATA, newGame, root, spaceOf } from './helpers.ts';
 
@@ -32,6 +33,19 @@ it('挑水路徑、時鐘、雨天、換區及日夜交接', () => {
   expect(pose(580).waterTime).toBeUndefined();
   expect(pose(1350).zone).toBe('wang');
   expect(pose(start)).toEqual(saved);
+});
+
+it('灶婆婆的手繩上端連到窗繩紅結，補償石階高差', () => {
+  const zone = DATA.zones.mason!;
+  const rope = layoutOf('mason', zone).props.find(p => p.k === 'pull_rope')!;
+  const [x, z] = zone.places.rope_side!.pos;
+  const floor = spaceOf('mason', zone).height;
+  const knot = floor(rope.x, rope.z) + rope.y! + Number(rope.dy);
+  expect(rope.x + Number(rope.dx)).toBeCloseTo(x);
+  expect(rope.z + Number(rope.dz)).toBeCloseTo(z + .57);
+  const palm = floor(x, z) + 1.18;
+  expect(palm).toBeGreaterThan(knot - .18);
+  expect(palm).toBeLessThan(knot - .02);
 });
 
 const asset = (name: string) => {
