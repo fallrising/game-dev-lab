@@ -6,6 +6,20 @@
 
 ## 從村口到客棧
 
+[83 秒連續有聲實錄](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/walk-v3.mp4) ｜ [61 秒挑水與各站側拍](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/chores-v3.mp4) ｜ [掌櫃細部動態](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/portrait-v3.mp4)
+
+| 有聲實錄 | 畫面與聽點 |
+| --- | --- |
+| 0 至 5 秒 | 從村東沿街跑進來，石板腳步、招呼、鳥聲與撥弦。 |
+| 5 至 27 秒 | 跟著挑水嫂停在井旁，拎繩、濺水、桶響，走到花缸澆水。背影遮住部分桶和手，搭配側拍看。 |
+| 27 至 43 秒 | 繞過布棚與井前，再沿街到客棧。遠處車子在街口，貼近推車另見下面的對照。 |
+| 43 至 54 秒 | 照出口提示進門，轉身看石階、巷路和窗格。室內腳步變沉，戶外鳥聲和人聲退下，走向櫃檯。 |
+| 54 至 73 秒 | 近看許掌櫃，聽他從店規說到舊劍穗。試拍時在選項頁結束對話，最後一句因此被截短。 |
+| 73 至 83 秒 | 由門口返回望雲村，先聽見門外鳥聲和腳步，再有琴聲。 |
+
+[錄製程式](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tools/route-v3.mjs)以 `FPS=6 node tools/route-v3.mjs shots/walk` 跑建置版。只在開頭放置角色、指定時間及略過教學。用腳本輸入移動方向、鏡頭與交談，保留碰撞和換區，選項頁呼叫結束對話。這一段沒有拼接，保留 HUD。Chromium 軟體算圖，按遊戲時間每秒 30 步、取 6 張，768 × 432 共 498 張。Web Audio 在每格界線等畫面，同局輸出 32 kHz 雙聲道，未另配樂。這是開發中途的建置，早於最後的髮際、對話取景、地表、梅枝與招呼淡出返修。錄影幀率不代表實機性能。
+
+
 [原版客棧短片](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/inn-v2.mp4)與[V3 同機位客棧短片](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/inn-v3.mp4)都以 1280 × 720、每秒 8 格記錄走向顧長亭的四秒，兩段都無聲。下表為遊戲建置版保留介面的同機位影像，每張 960 × 540。[巡場腳本](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tools/survey-v3.mjs)使用中畫質，固定出生點、偏航、時辰和步數。草葉、粒子、人物閒置相位有隨機差異。兩輪對照分別取自 main 與 V3 開發中版本，因而能看到其後再修的握姿、井架或髮際。沒有補畫或替換遊戲內容。
 
 | 清晨七點零五分 | 同機位 | 觀察 |
@@ -56,6 +70,14 @@
 [碰撞稽核](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tools/walls.mjs)原先假設望雲村先跑，載入順序改變後會在石匠村等待回村。現在每區明確進場。測量間距、角色半徑、聚類條件和結果門檻未變。兩村邊界總長 2,308 公尺，望雲村列出 0.5 米、石匠村 0.3 米疑似隱形牆。兩者均無連成 0.5 米的單段。最大重疊候選分別為 (45.8, 23.5) 0.75 平方米和 (−4.4, 7.4) 0.13 平方米。網格的膝胸高度投影會涵蓋外伸枝葉、支架或突出物。須逐點走查才能區分可接受的外伸和實際可穿入的實心物。
 
 ## 其他巡查界線
+
+### 天候、刀刃與交手返修
+
+- [晨橋](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/patrol/scene_village_bridge_6_4.webp)、[夜橋](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/patrol/scene_village_bridge_21_5.webp)、[雨市](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/patrol/scene_village_street_10_rain.webp)。看橋欄與山霧的明暗分層、夜裡燈籠在水面的反射位置和雨中石板亮度。固定觀景機位沒有介面，和上方帶介面的入村實錄分開看。
+- [揮刀](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/patrol/fight_blade.webp)、[流光](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/patrol/skill_liuguang.webp)、[聽息](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/patrol/skill_tingxi.webp)、[驚蟄首輪](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/patrol/skill_jingzhe-first.webp)、[驚蟄複驗](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/patrol/skill_jingzhe.webp)。刀弧要看得到起手方向，雷光重疊仍會短暫壓住輪廓。技能示例會固定放置敵人，崖邊有狼腳懸空的風險，需與正常走位的戰鬥交叉檢查。
+- [燎原首輪](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/patrol/skill_liaoyuan-first.webp)與[燎原複驗](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/patrol/skill_liaoyuan.webp)。同時起火時火柱遮住武器和敵人。原本每更新一次增加四束火，慢動作和高刷新率會累積更多粒子。[特效](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/src/render/vfx.ts)改用特效時間，每秒 120 束火與 12 顆餘燼，縮低亮部、降低火焰高度。攻擊判定沒有改。[測試](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tests/vfx.test.ts)檢查每秒 20、30、60、120 格及暫停。火場中央仍亮，周邊腳步和身形比首輪清楚。
+- [劍塚入口](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/patrol/arena_gate.webp)與守劍人連續取樣 [1](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/patrol/boss_0.webp), [2](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/patrol/boss_1.webp), [3](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/patrol/boss_2.webp), [4](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/patrol/boss_3.webp), [5](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/patrol/boss_4.webp)。留意劍尖離身、交擊瞬間與背後的石碑明度。這些是取樣圖，完整戰鬥另以三條輸入路線檢查。
+
 
 - 以村口晨光、室內兩個時段與三個室外出生點交叉比對。屋瓦、木作、燈籠、窗櫺、傢具與植被的遮擋要跟人物一起看。畫面的墨色介面仍沿用原版，出口提示改位後保留鍵位。
 - 河岸動物、水面波紋、雨霧過渡、屋簷背面、戰鬥敵人及刀刃特效仍需在不同顯示器和移動鏡頭下逐段驗。這輪沒有重建全部既有模型，也沒有逐一證明任意角度都無穿插。工作桶不會把貼身玩家推開，部分工具切換對話時會收起。

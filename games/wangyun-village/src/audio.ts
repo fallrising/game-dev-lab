@@ -72,7 +72,8 @@ export class GameAudio {
         if (session && this.opt?.master) session.type = 'playback';
       } catch { /* 瀏覽器未開放切換音訊類別 */ }
       try {
-        this.stopVoice();
+        this.stopVoice(0);
+        this.voiceReady = 0;
         this.cur = null;
         this.pending = [];
         this.pauseUntil = 0;
@@ -122,7 +123,7 @@ export class GameAudio {
     else this.resume();
   }
   volumes(o: Options, initial = false) {
-    this.opt = o; if (!o.master || !o.sfx || !o.speech) this.stopVoice(); if (!this.c) return;
+    this.opt = o; if (!o.master || !o.sfx || !o.speech) this.stopVoice(0); if (!this.c) return;
     const set = (node: GainNode, v: number) => {
       if (initial) node.gain.value = v;
       else node.gain.setTargetAtTime(v, this.c!.currentTime, 0.035);
@@ -435,19 +436,29 @@ export class GameAudio {
   step(surface: string, run: boolean) { const t = this.ready('step', 0.12); if (!t) return; const v = (run ? 0.22 : 0.14) * (0.8 + Math.random() * 0.4), r = 0.9 + Math.random() * 0.2; if (this.env.rain > 0.4 && surface !== 'wood') this.burst(t, 1900 * r, 0.8, 0.12, v * 0.8, this.sfx, 'bandpass', 700); if (surface === 'wood') { this.tone(t, 128 * r, 0.09, v * 1.5, this.sfx, { f2: 78 }); this.burst(t, 520 * r, 1.4, 0.075, v * 1.25, this.sfx); } else if (surface === 'stone') { this.burst(t, 2300 * r, 1.3, 0.055, v * 0.94, this.sfx); this.tone(t, 160 * r, 0.05, v, this.sfx, { f2: 90 }); } else if (surface === 'grass') { this.burst(t, 3100 * r, 0.6, 0.135, v * 0.72, this.sfx, 'bandpass', 1700, 0.02); this.tone(t, 92 * r, 0.06, v * 0.8, this.sfx, { f2: 60 }); } else { this.burst(t, 950 * r, 0.8, 0.075, v, this.sfx, 'bandpass', 420); this.tone(t, 95 * r, 0.06, v, this.sfx, { f2: 58 }); } }
   private request?: AbortController;
   private speech?: AudioBufferSourceNode;
+  private speechGain?: GainNode;
+  private voiceReady = 0;
   get isSpeaking() { return !!this.speech && this.playing; }
   private voiceSpace(gain: number) {
     if (this.c && this.dialogueBed) this.dialogueBed.gain.setTargetAtTime(gain, this.c.currentTime, gain < 1 ? .036 : .26);
   }
   private barking = false;
   stopBark() { if (this.barking) this.stopVoice(); }
-  stopVoice() {
+  // 收起閒話時，正式對白立即下載。只讓上一句的最後幾毫秒收音，避免切在波峰。
+  stopVoice(release = this.barking ? .065 : .018) {
     this.barking = false;
     this.request?.abort();
     this.request = undefined;
     if (this.speech) this.voiceSpace(1);
-    this.speech?.stop();
+    if (this.speech && this.c && this.playing && this.speechGain && release > 0) {
+      const t = this.c.currentTime, g = this.speechGain.gain;
+      g.setValueAtTime(g.value, t);
+      g.linearRampToValueAtTime(0, t + release);
+      this.speech.stop(t + release);
+      this.voiceReady = Math.max(this.voiceReady, t + release);
+    } else this.speech?.stop();
     this.speech = undefined;
+    this.speechGain = undefined;
   }
   /** 只串流當前一句。即使翻頁發生在解碼中，上一句也不能追上來播放。 */
   voice(id: string | null, line: string, bark = false) {
@@ -462,7 +473,7 @@ export class GameAudio {
       if (!res.ok || signal.aborted) return;
       const buf = await c.decodeAudioData(await res.arrayBuffer());
       if (signal.aborted || c !== this.c || !this.playing) return;
-      const src = this.speech = c.createBufferSource(), gain = c.createGain();
+      const src = this.speech = c.createBufferSource(), gain = this.speechGain = c.createGain();
       src.buffer = buf;
       gain.gain.value = bark ? .72 : 1.45;
       src.connect(gain).connect(this.sfx);
@@ -470,9 +481,10 @@ export class GameAudio {
       src.onended = () => {
         if (this.speech !== src) return;
         this.speech = undefined;
+        this.speechGain = undefined;
         this.voiceSpace(1);
       };
-      src.start();
+      src.start(Math.max(c.currentTime, this.voiceReady));
     };
     void load().catch(() => { /* 缺檔或離線時保留字幕與手動翻頁。 */ });
   }

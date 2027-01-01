@@ -1,4 +1,6 @@
 // 逐站檢查工作工具及伸手距離。只使用正式相機、角色與材質，直接存 WebGL 畫布。
+// --film 以每秒 6 格跟拍整趟擔水與各工作站動作，不動正式遊戲的視角設定。
+import { execFileSync } from 'node:child_process';
 import { open, serve, stage } from './browser.mjs';
 import { writeFileSync, mkdirSync } from 'node:fs';
 
@@ -47,31 +49,48 @@ try {
     w.game.core.state.pos = [0, 0];
     w.gfx.renderer.domElement.style.display = 'block';
   });
-  const indices = process.argv[3] ? process.argv[3].split(',').map(Number) : [...frames.keys()];
+  const film = process.argv[3] === '--film';
+  const fps = 6;
+  const indices = film ? [0,9,10,11,12,13,14,15,16,17,18,19,20,21,22,24,25,27,28] : process.argv[3] ? process.argv[3].split(',').map(Number) : [...frames.keys()];
+  let counter = 0;
   for (const i of indices) {
-    const image = await ev(entry => {
-      const w = window.__wy, {dir, gfx} = w;
-      const pos = (x,y,z) => gfx.camera.position.clone().set(x,y,z);
-      const draw = !Array.isArray(entry);
-      const [id, zone, hour, eye] = draw
-        ? ['water', 'village', (340 + (7.591587 + entry) * .3) / 60, [-1.85,1,-.38]]
-        : entry;
-      if (dir.view.id !== zone) dir.enter(zone);
-      dir.hourOverride = hour;
-      dir.rig.mode = 'shot';
-      w.step(1/30, 4, false);
-      const n = dir.npcs.get(id);
-      if (!n?.seen || !n.h.body.root.visible) throw Error('找不到 ' + id + ' ' + hour);
-      const {z,x} = n, y = n.h.body.root.position.y, [dx,dy,dz] = eye;
-      const f = z + (draw && entry < 11 ? -.42 : draw && entry > 15 && entry < 19 ? .28 : 0);
-      dir.rig.shot = { eye:pos(x+dx,y+dy,f+dz), look:pos(x,y+.83,f), fov:48, dur:10, t:0 };
-      dir.rig.cut();
-      w.step(1/30, 12, true);
-      return gfx.renderer.domElement.toDataURL('image/png').split(',')[1];
-    }, frames[i]);
-    writeFileSync(out+'/'+i+'.png', Buffer.from(image,'base64'));
-    console.log(i, frames[i]);
+    const duration = i === 0 ? 25 : 2;
+    for (let j = 0; j < (film ? duration * fps : 1); j++) {
+      const image = await ev(({entry, film, t, start}) => {
+        const w = window.__wy, {dir, gfx} = w;
+        const pos = (x,y,z) => gfx.camera.position.clone().set(x,y,z);
+        const draw = !Array.isArray(entry);
+        if (film && draw) entry += t;
+        const [id, zone, hour, eye] = draw
+          ? ['water', 'village', (340 + (7.591587 + entry) * .3) / 60, [-1.85,1,-.38]]
+          : entry;
+        if (dir.view.id !== zone) dir.enter(zone);
+        dir.hourOverride = hour + (draw ? 0 : t * .3 / 60);
+        dir.rig.mode = 'shot';
+        w.step(1/30, 4, false);
+        const n = dir.npcs.get(id);
+        if (!n?.seen || !n.h.body.root.visible) throw Error('找不到 ' + id + ' ' + hour);
+        const {z,x} = n, y = n.h.body.root.position.y, [dx,dy,dz] = eye;
+        const smooth = (a,b) => { const u=Math.max(0,Math.min(1,(entry-a)/(b-a))); return u*u*(3-2*u); };
+        const fill = draw ? 1-smooth(9.8,11) : 0;
+        const pour = draw ? smooth(14,15.6)-smooth(18.4,20) : 0;
+        const f = film && draw ? z - .46*fill + .28*pour : z + (draw && entry < 11 ? -.42 : draw && entry > 15 && entry < 19 ? .28 : 0);
+        dir.rig.shot = { eye:pos(x+dx,y+dy,f+dz), look:pos(x,y+.83,f), fov:48, dur:10, t:0 };
+        if (film && draw) {
+          dir.rig.shot.eye = pos(x-2.23,y+1.22+.76*fill,f+.38+.57*fill-.65*pour);
+          dir.rig.shot.look = pos(x,y+.8,f);
+        }
+        if (film && id === 'water' && !draw) dir.rig.shot.look.y = y+.4;
+        dir.rig.cut();
+        w.step(1/30, start ? 12 : 1, true);
+        return gfx.renderer.domElement.toDataURL('image/png').split(',')[1];
+      }, {entry:frames[i], film, t:j/fps, start:!j});
+      const name = film ? String(counter++).padStart(5,'0') : String(i);
+      writeFileSync(out+'/'+name+'.png', Buffer.from(image,'base64'));
+    }
+    console.log(i, frames[i], counter);
   }
+  if (film) execFileSync('ffmpeg',['-y','-loglevel','error','-framerate',String(fps),'-i',out+'/%05d.png','-frames:v',String(counter),'-c:v','libx264','-crf','19','-pix_fmt','yuv420p','-movflags','+faststart',out+'/chores.mp4']);
   if (browser.errors.length) throw Error(browser.errors.join('\n'));
 } finally {
   await browser.browser.close();

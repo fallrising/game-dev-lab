@@ -134,6 +134,37 @@ describe('第一次手勢與中斷恢復', () => {
   });
 });
 
+it('開啟正式對話時，先讓招呼淡出再發下一句', async () => {
+  const stops: number[] = [], fades: number[] = [];
+  class Voice extends Fake {
+    decodeAudioData() { return Promise.resolve({}); }
+    override createBufferSource() {
+      return Object.assign(super.createBufferSource() as object, {stop: (t: number) => stops.push(t)});
+    }
+    override createGain() {
+      const n = super.createGain() as GainNode;
+      n.gain.linearRampToValueAtTime = (v, t) => { if (!v) fades.push(t); return n.gain; };
+      return n;
+    }
+  }
+  vi.stubGlobal('AudioContext', Voice);
+  vi.stubGlobal('fetch', async () => new Response(new Uint8Array([1])));
+  try {
+    now = 8;
+    const a = new GameAudio();
+    a.volumes(DEFAULTS); a.unlock(); starts = [];
+    a.voice('gu', '慢走。', true);
+    await vi.waitFor(() => expect(a.isSpeaking).toBe(true));
+    a.stopBark();
+    expect(a.isSpeaking).toBe(false);
+    expect(fades.at(-1)).toBeCloseTo(8.065, 5);
+    expect(stops.at(-1)).toBeCloseTo(8.065, 5);
+    a.voice('lu', '拔劍。');
+    await vi.waitFor(() => expect(starts.length).toBe(2));
+    expect(starts[1]).toBeCloseTo(.065, 5);
+  } finally { vi.unstubAllGlobals(); }
+});
+
 it('翻頁、關聲或離開對話後才解完的上一句不會出聲', async () => {
   let finish!: (b: unknown) => void;
   class Late extends Fake {

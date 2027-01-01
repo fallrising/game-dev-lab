@@ -1,5 +1,7 @@
 # 〈井上弦〉與村裡的工作聲
 
+[從東街到客棧再出門，83 秒原聲](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/walk-v3.mp4)。第 10 秒前後有井繩和水聲，24 秒澆花，43 秒進室，54 秒對話，78 秒回村。整段按遊戲時間解碼監聽，AAC 最高峰 −3.4 dBFS，平均 −30.7 dBFS，未測到連續半秒低於 −52 dB 的靜音。片中靠近掌櫃剛聽見招呼就進了正式對話，舊播放節點會立即停止。複聽後在[人聲處理](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/src/audio.ts)加上 65 毫秒招呼收音、18 毫秒翻頁收音和下一句的最早起音時間。[測試](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tests/audio.test.ts)分別驗證上一句還在下載、已經出聲和關閉語音三種情形。互動優先，提早翻頁仍可能略過句尾。
+
 ## 試聽
 
 [各地與三結局，2 分 12 秒](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/airs-v3.mp3) 是每段 12 秒的抽樣合輯。總音量全開，每段首尾有短淡入淡出。依次為 0:00 晨霧、0:12 市集、0:24 客棧、0:36 鐵匠鋪、0:48 雨、1:00 夜、1:12 山道、1:24 劍塚、1:36 晴、1:48 守、2:00 同守。
