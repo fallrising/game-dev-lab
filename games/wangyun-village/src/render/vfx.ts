@@ -151,7 +151,7 @@ class Stock {
 }
 const uni = (m: THREE.Mesh) => (m.material as THREE.ShaderMaterial).uniforms;
 export class Vfx {
-  group = new THREE.Group(); ghosts = new Ghosts(); parts = new Particles(); trails = new Map<string, Trail>(); private idle: Trail[] = []; private decals: Decal[] = []; ground: (x: number, z: number) => number = () => 0; private bolts: { m: THREE.Mesh; t: number }[] = []; private veils: { m: THREE.Mesh; t: number; dur: number }[] = []; private proj = new Map<number, { o: THREE.Object3D; k: string; y: number }>(); private haz = new Map<number, { d: Decal; sw?: THREE.InstancedMesh; h: Hazard }>(); private held: THREE.Material; private tele = new Map<string, Decal>(); flashLight = new THREE.PointLight(0xffffff, 0, 14, 1.6); private fl = 0; private time = 0;
+  group = new THREE.Group(); ghosts = new Ghosts(); parts = new Particles(); trails = new Map<string, Trail>(); private idle: Trail[] = []; private decals: Decal[] = []; ground: (x: number, z: number) => number = () => 0; private bolts: { m: THREE.Mesh; t: number }[] = []; private veils: { m: THREE.Mesh; t: number; dur: number }[] = []; private proj = new Map<number, { o: THREE.Object3D; k: string; y: number }>(); private haz = new Map<number, { d: Decal; sw?: THREE.InstancedMesh; h: Hazard; flames: number; embers: number }>(); private held: THREE.Material; private tele = new Map<string, Decal>(); flashLight = new THREE.PointLight(0xffffff, 0, 14, 1.6); private fl = 0; private time = 0;
   constructor(held: THREE.Material) { this.held = held; this.group.add(this.parts.mesh, this.flashLight, this.ghosts.group, this.rush.mesh); }
   /** 換場景時全部收掉，連還飄著的塵土與還亮著的閃光也不帶過去。 */
   clear() {
@@ -258,10 +258,29 @@ export class Vfx {
   fires: Lamp[] = [];
   hazards(list: readonly Hazard[], dt: number) {
     const on = list.filter(h => h.vfx === 'fire'); this.fires = on.map(h => this.fires.find(f => f.x === h.x && f.z === h.z) ?? { x: h.x, y: this.ground(h.x, h.z) + 1.0, z: h.z, c: '#ff7a2e', i: 13, r: 6 + h.radius, night: false, flick: 0.7, pri: 4, halo: false });
-    const seen = new Set<number>(); for (const h of list) { seen.add(h.id); let e = this.haz.get(h.id); if (!e) { const fire = h.vfx === 'fire'; const d = this.decal(fire ? 3 : 2, this.disc(h.x, h.z, h.radius + 0.25), fire ? GOLD : COLD, fire ? 1 : 0.7, 999); if (!fire) d.f = q => { q.u.uK!.value = 0.5 + 0.5 * Math.sin(this.time * 6); }; e = { d, h }; if (h.vfx === 'sword_rain') { const im = new THREE.InstancedMesh(heldGeo('lu'), this.held, 22); im.frustumCulled = false; this.group.add(im); e.sw = im; } this.haz.set(h.id, e); if (fire) this.light(h.x, this.ground(h.x, h.z) + 1, h.z, '#ff9a4a', 26); }
-      const y = this.ground(h.x, h.z); if (h.vfx === 'fire') { for (let i = 0; i < 4; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * h.radius, fx = h.x + Math.cos(a) * r, fz = h.z + Math.sin(a) * r, q = 1 - r / h.radius; this.parts.emit(3, fx, this.ground(fx, fz) - 0.06, fz, 0, 0.05, 0, 0.32 + Math.random() * 0.4, 0.36 + (0.25 + 0.45 * q) * Math.random() ** 1.6, SPARK, 0.9, -0.3, 0.6, 0.45); } if (Math.random() < 0.4) { const a = Math.random() * 6.28; this.parts.emit(1, h.x + Math.cos(a) * h.radius * 0.7, y + 0.3, h.z + Math.sin(a) * h.radius * 0.7, 0, 2.6, 0, 0.6, 0.10, SPARK, 1, -1, 0.4); } this.fl = Math.max(this.fl, 40 + 9 * Math.sin(this.time * 17)); this.flashLight.position.set(h.x, y + 1.3, h.z); this.flashLight.color.set('#ff9a4a'); }
+    const seen = new Set<number>(); for (const h of list) { seen.add(h.id); let e = this.haz.get(h.id); if (!e) { const fire = h.vfx === 'fire'; const d = this.decal(fire ? 3 : 2, this.disc(h.x, h.z, h.radius + 0.25), fire ? GOLD : COLD, fire ? 1 : 0.7, 999); if (!fire) d.f = q => { q.u.uK!.value = 0.5 + 0.5 * Math.sin(this.time * 6); }; e = { d, h, flames: 0, embers: 0 }; if (h.vfx === 'sword_rain') { const im = new THREE.InstancedMesh(heldGeo('lu'), this.held, 22); im.frustumCulled = false; this.group.add(im); e.sw = im; } this.haz.set(h.id, e); if (fire) this.light(h.x, this.ground(h.x, h.z) + 1, h.z, '#ff9a4a', 26); }
+      if (h.vfx === 'fire') {
+        // 以特效時間計算。慢動作和選單內粒子活得較久，不能再按螢幕幀數疊加。
+        e.flames += 120 * dt;
+        e.embers += 12 * dt;
+        const y = this.ground(h.x, h.z);
+        for (; e.flames >= 1; e.flames--) {
+          const a = Math.random() * 2 * Math.PI, r = Math.sqrt(Math.random()) * h.radius;
+          const fx = h.x + Math.cos(a) * r, fz = h.z + Math.sin(a) * r;
+          // 地火重心放在膝下，外緣仍有火舌標示範圍。保留火星和隨地勢起伏的光。
+          const size = .29 + (.23 + .27 * (1 - r / h.radius)) * Math.random() ** 1.6;
+          this.parts.emit(3, fx, this.ground(fx, fz) - .04, fz, 0, .05, 0, .32 + Math.random() * .4, size, SPARK, .67, -.3, .6, .42);
+        }
+        for (; e.embers >= 1 - 1e-8; e.embers--) {
+          const a = Math.random() * 2 * Math.PI;
+          this.parts.emit(1, h.x + Math.cos(a) * h.radius * .7, y + .3, h.z + Math.sin(a) * h.radius * .7, 0, 2.6, 0, .6, .10, SPARK, 1, -1, .4);
+        }
+        this.fl = Math.max(this.fl, 30 + 7 * Math.sin(this.time * 17));
+        this.flashLight.position.set(h.x, y + .85, h.z);
+        this.flashLight.color.set('#ff9a4a');
+      }
       if (e.sw) { const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1); for (let i = 0; i < 22; i++) { const cyc = 0.62, t = (this.time * 1 + i * 0.137) % cyc / cyc, sd = Math.floor((this.time + i * 0.137) / cyc) * 31 + i * 17, a = (sd * 0.618 % 1) * 6.28, r = Math.sqrt((sd * 0.377) % 1) * h.radius, x = h.x + Math.cos(a) * r, z = h.z + Math.sin(a) * r, gy = this.ground(x, z), drop = t < 0.45 ? 9 * (1 - t / 0.45) : 0; if (h.arm > 0 && t < 0.45) s.setScalar(0.001); else s.setScalar(1); q.setFromEuler(new THREE.Euler(Math.PI, a, 0.1 * Math.sin(sd))); m.compose(new THREE.Vector3(x, gy + 0.62 + drop, z), q, s); e.sw.setMatrixAt(i, m); if (t > 0.45 && t < 0.5 && Math.random() < 0.5) this.sparks(x, gy + 0.1, z, 2, COLD, 2.4); } e.sw.instanceMatrix.needsUpdate = true; } }
-    for (const [k, e] of this.haz) if (!seen.has(k)) { e.d.t = 0; e.d.dur = 0.4; const w = (e.d.u.uC!.value as THREE.Vector4).w; e.d.f = (q, kk) => { (q.u.uC!.value as THREE.Vector4).w = w * (1 - kk); }; e.sw?.removeFromParent(); this.haz.delete(k); } void dt;
+    for (const [k, e] of this.haz) if (!seen.has(k)) { e.d.t = 0; e.d.dur = 0.4; const w = (e.d.u.uC!.value as THREE.Vector4).w; e.d.f = (q, kk) => { (q.u.uC!.value as THREE.Vector4).w = w * (1 - kk); }; e.sw?.removeFromParent(); this.haz.delete(k); }
   }
   update(dt: number) {
     this.time += dt; this.parts.update(dt); this.ghosts.update(dt); this.rush.update(dt); this.decals = this.decals.filter(d => { d.t += dt; const k = Math.min(1, d.t / d.dur); d.f?.(d, k); if (k >= 1) { this.kill(d); return false; } return true; }); this.veils = this.veils.filter(b => { b.t += dt; const q = b.t / b.dur; uni(b.m).uA!.value = Math.min(1, b.t * 9) * Math.max(0, 1 - Math.max(0, q - 0.7) / 0.3); if (q >= 1) { this.falls.back(b.m); return false; } return true; }); this.bolts = this.bolts.filter(b => { b.t += dt; const u = uni(b.m).uA!; u.value = b.t < 0.05 ? 1 : b.t < 0.09 ? 0.25 : Math.max(0, 0.9 - (b.t - 0.09) * 4.5); if (b.t > 0.30) { this.zaps.back(b.m); return false; } return true; }); this.fl = Math.max(0, this.fl - dt * Math.max(30, this.fl * 7)); this.flashLight.intensity = this.fl;

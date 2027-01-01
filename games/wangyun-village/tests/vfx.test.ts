@@ -58,3 +58,17 @@ describe('主角劍光的方向與殘留', () => {
     }
   });
 });
+
+it.each([20, 30, 60, 120])('燎原在每秒 %i 格保留同樣的火舌、火星與範圍', fps => {
+  const v = new Vfx(new THREE.MeshBasicMaterial());
+  const emit = vi.spyOn(v.parts, 'emit');
+  const field = { id: 1, x: 1, z: 2, radius: 2, vfx: 'fire' } as Hazard;
+  for (let i = 0; i < fps; i++) v.hazards([field], 1 / fps);
+  v.hazards([field], 0);
+  const flames = emit.mock.calls.filter(p => p[0] === 3);
+  expect(flames.length).toBe(120);
+  expect(emit.mock.calls.filter(p => p[0] === 1).length).toBe(12);
+  for (const [, x, , z] of flames) expect(Math.hypot(x - field.x, z - field.z)).toBeLessThanOrEqual(field.radius);
+  v.hazards([], 1 / fps);
+  expect(v.fires).toHaveLength(0);
+});
