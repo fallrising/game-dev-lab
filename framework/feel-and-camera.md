@@ -1,5 +1,9 @@
 # 手感、運鏡、活人感、打擊感（Feel & Camera）
 
+## 望雲村 V3
+
+先在同一機位畫完整主角，再畫完整場景，取人形像素比。同一機位還要只畫該件道具的索引範圍，測遮擋開關前後的覆蓋比。單看第一項會鼓勵抹掉整座井。靜止時遮擋與行走時的恢復要分開看。詳見[V3 巡場與複驗](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/REVIEW-V3.md)。
+
 > 2026-12-31 因《雨天決行》運鏡/物理提問而建。先做覆蓋審計，再補缺口。
 > 證據分級沿用 game-analysis-template：✅實證（我們跑過/量過）📄文件 🔍推測 ❓未知。
 > 《雨天決行》未親自實玩，其運鏡/物理細節為 🔍 由報導與同類作品推測，不背書。

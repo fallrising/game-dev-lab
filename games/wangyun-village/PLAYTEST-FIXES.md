@@ -1,5 +1,12 @@
 # 望雲村：試玩報告修復對照
 
+## V3 玩家回報與返修
+
+1. 挑水嫂的舊工作點只傳入通用 work。現在作息給出工作階段，兩桶、提梁繩、水面和扁擔共享一條時間軸。首輪桶底低於井圈，修正越過木叉的路徑。[工作審查](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/WORK-V3.md)。
+2. 井和攤車靠近時整件不見。舊版把粗略包圍盒的權重直接當作每個像素的淡出值。改成先投影到人形附近再逐點讓開。複驗另發現井前有人時主角仍可能被擋。[V3 巡場與複驗](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/REVIEW-V3.md)。
+3. 室內回頭。舊門外只有一張著色器景片，正面能看到懸在半空的短橫線，出口提示又遮住院路。七處地面入口補立體門框、石階、院牆和偏廂，二樓保留真正的階梯。原回報的全白現象在開發機未穩定重現。
+4. [人物近照](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/FACES-V3.md)、[配樂及試聽](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/AUDIO-V3.md)。以下各節保留舊版數字與舊實作，不能作為 V3 通過的證據。
+
 ## 2027-01-01 增量「借燈」
 
 從 `b76ab6e` 接續，對照[武俠含量五面向](https://github.com/ccc333bbb/game-dev-lab/blob/b60afe6ac392ae43cc76a43251fc4c7357ac970c/framework/wuxia-content-laws.md)和[第二輪試玩](PLAYTEST-REPORT-V2.md)。可直接看[六人改前改後](docs/img/face-compare.webp)、[無字正臉](docs/img/face-front.webp)、[無字轉側](docs/img/face-turn.webp)，或聽[〈借燈〉32 秒](docs/media/lantern.mp3)。下方 V2 的試聽與數字保留作歷史對照。

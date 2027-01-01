@@ -1,5 +1,12 @@
 # 望雲村：品質標準對照表
 
+## V3 驗收界線
+
+[V3 巡場與複驗](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/REVIEW-V3.md)列出本輪測量和缺口。[工作審查](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/WORK-V3.md)、[人物近照](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/FACES-V3.md)和[配樂及試聽](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/AUDIO-V3.md)分別記錄動作、造型與聽感。清晰度、精緻度、表情與工作姿勢要分開看。下表保留歷史驗收，尤其整件淡出、角色盲配和室內白光須以 V3 重新判讀。
+
+- 雲端 Chromium 只驗證可重播性和畫面樣本。1080p 60 FPS、中階手機 30 FPS、手把、喇叭、耳機和觸控延遲未簽收。
+- 每個新版本須同時看主角可見像素與道具覆蓋像素。八間房的門洞射線測試只證明有網格，仍需日夜轉頭確認曝光與接縫。
+
 對照 [BRIEF.md](BRIEF.md) 第 4 節逐條列證據。狀態只有三種：
 
 - **達標**：有測試、量測或畫面作證，可以照「怎麼查」重做一次。

@@ -1,5 +1,9 @@
 # 交接文件 — 望雲村 / game-dev-lab（2026-12-29）
 
+## 望雲村 V3
+
+正式版從 V3 巡場紀錄進入。先看井、客棧門洞及掌櫃對話，再對照測試。沿用原版 SHA 可以獨立建置前版。詳見[V3 巡場與複驗](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/REVIEW-V3.md)。
+
 給接手的 LLM Agent：先讀這份，再動手。大目標與驗收標準
 見 [`goal-charter.md`](goal-charter.md)（用戶拍板，不可自行
 放寬）；進度紀錄本體是 [`progress-wbs.md`](progress-wbs.md)

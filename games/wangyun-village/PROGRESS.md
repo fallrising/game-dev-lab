@@ -1,5 +1,11 @@
 # 望雲村：進度
 
+## V3 開發紀錄
+
+基準為 [main 2cb3243](https://github.com/fallrising/game-dev-lab/tree/2cb324337fbb99a4849683b37e01053816cbf686/games/wangyun-village)。優先處理挑水、道具遮擋及出口，接續全圖巡檢。正式版仍用資料驅動作息、Three.js 合批網格和 Web Audio，沒有新增存檔欄位。[V3 巡場與複驗](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/REVIEW-V3.md)、[工作審查](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/WORK-V3.md)、[人物近照](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/FACES-V3.md)、[配樂及試聽](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/AUDIO-V3.md)。
+
+下方記錄截至 V2。「整件淡出」只描述舊實作。實機手感與幀率仍待測。
+
 任務書原文：[BRIEF.md](BRIEF.md)。新的對話從這裡接手。
 
 ## 目前狀態

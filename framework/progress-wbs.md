@@ -1,5 +1,9 @@
 # 開發進度 WBS（工作分解結構）
 
+## 望雲村 V3
+
+正式版工作包覆蓋挑水循環、職業動作、人物近照、局部遮擋、門外院景和原創配樂。實體裝置效能與玩家觀感仍待驗收。詳見[V3 巡場與複驗](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/REVIEW-V3.md)。
+
 > 用戶需求（2026-12-27）：多層 mermaid 圖由粗到細，像 UML 一樣全局到細節；
 > 以項目經理角色管理，避免一路走到底不回頭補分支、有的做到底有的沒動工。
 > 術語：這叫 **WBS（Work Breakdown Structure，工作分解結構）**；

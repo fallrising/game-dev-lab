@@ -1,5 +1,7 @@
 # 望雲村的貼牆視線、山景與石匠村
 
+[望雲村 V3 巡場與複驗](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/REVIEW-V3.md)收錄井和攤車的前後畫面、各室內回頭與全圖檢查。下方維持 V2 測量。
+
 以下是開發側的回歸檢查。畫面取自中畫質的 Chromium 建置版，仍保留遊戲鏡頭和介面。實機轉身手感與畫面喜好由試玩者驗收。
 
 ## 怎麼重測

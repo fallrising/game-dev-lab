@@ -1,5 +1,9 @@
 # TASKS — 可領取任務看板
 
+### [ ] 望雲村 V3 場景、人物與音樂複驗
+- 2027-01-01 Codex 領取。範圍為正式遊戲、測試、素材與知識樹。
+- 用同機位和玩家路線重驗取水、井與攤車、室內出口和對話，保留三種結局。[V3 巡場與複驗](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/REVIEW-V3.md)。
+
 領任務前先讀 `AGENTS.md` 與 `framework/goal-charter.md`；
 領取格式與 PR 流程見 `CONTRIBUTING.md`。並行按結構塊
 拆分、檔案不重疊；整合 / 驗收串行。完成後把任務移到
