@@ -2,6 +2,8 @@
 
 ## V3 開發紀錄
 
+五趟通關覆蓋三個結局，重播一致。最後一次整合檢查 336 項通過。首次可玩傳輸估算 23.22 MB，村口 209 次繪製。[完整驗收與效能比較](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/QA-V3.md)與[測試輸出選錄](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/QA-V3.txt)保留失敗、返修與實機缺口。
+
 基準為 [main 2cb3243](https://github.com/fallrising/game-dev-lab/tree/2cb324337fbb99a4849683b37e01053816cbf686/games/wangyun-village)。優先處理挑水、道具遮擋及出口，接續全圖巡檢。正式版仍用資料驅動作息、Three.js 合批網格和 Web Audio，沒有新增存檔欄位。[V3 巡場與複驗](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/REVIEW-V3.md)、[工作審查](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/WORK-V3.md)、[人物近照](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/FACES-V3.md)、[配樂及試聽](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/AUDIO-V3.md)。
 
 下方記錄截至 V2。「整件淡出」只描述舊實作。實機手感與幀率仍待測。

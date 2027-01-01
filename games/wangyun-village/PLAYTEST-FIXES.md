@@ -2,6 +2,8 @@
 
 ## V3 玩家回報與返修
 
+[完整驗收與效能比較](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/QA-V3.md)列出初巡、失敗與定點重測。除了三項玩家回報，另修正梅枝遮人、祠堂整排磚牆消失、燎原火柱密度跟著幀率變、招呼被翻頁硬切及即時音訊工具錯過首秒的問題。
+
 1. 挑水嫂的舊工作點只傳入通用 work。現在作息給出工作階段，兩桶、提梁繩、水面和扁擔共享一條時間軸。首輪桶底低於井圈，修正越過木叉的路徑。[工作審查](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/WORK-V3.md)。
 2. 井和攤車靠近時整件不見。舊版把粗略包圍盒的權重直接當作每個像素的淡出值。改成先投影到人形附近再逐點讓開。複驗另發現井前有人時主角仍可能被擋。[V3 巡場與複驗](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/REVIEW-V3.md)。
 3. 室內回頭。舊門外只有一張著色器景片，正面能看到懸在半空的短橫線，出口提示又遮住院路。七處地面入口補立體門框、石階、院牆和偏廂，二樓保留真正的階梯。原回報的全白現象在開發機未穩定重現。

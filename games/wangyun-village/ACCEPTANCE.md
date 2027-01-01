@@ -2,6 +2,10 @@
 
 ## V3 驗收界線
 
+[完整驗收與效能比較](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/QA-V3.md) ｜ [測試輸出選錄](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/QA-V3.txt) ｜ [同局有聲實錄](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/walk-v3.mp4) ｜ [推車與汲水補拍](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/cart-v3.mp4)
+
+初巡 1,344 個機位及 140 個沿牆機位。兩個梅樹盲點定點複驗後超過 70%。井、攤、推車四向測試中人形最少 77.4%，道具最少 85.2%。保留兩村 0.8 米疑似隱形牆、實牆穿入時的整體退讓與臨近重疊問題。
+
 [V3 巡場與複驗](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/REVIEW-V3.md)列出本輪測量和缺口。[工作審查](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/WORK-V3.md)、[人物近照](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/FACES-V3.md)和[配樂及試聽](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/AUDIO-V3.md)分別記錄動作、造型與聽感。清晰度、精緻度、表情與工作姿勢要分開看。下表保留歷史驗收，尤其整件淡出、角色盲配和室內白光須以 V3 重新判讀。
 
 - 雲端 Chromium 只驗證可重播性和畫面樣本。1080p 60 FPS、中階手機 30 FPS、手把、喇叭、耳機和觸控延遲未簽收。

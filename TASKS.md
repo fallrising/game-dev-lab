@@ -1,9 +1,5 @@
 # TASKS — 可領取任務看板
 
-### [ ] 望雲村 V3 場景、人物與音樂複驗
-- 2027-01-01 Codex 領取。範圍為正式遊戲、測試、素材與知識樹。
-- 用同機位和玩家路線重驗取水、井與攤車、室內出口和對話，保留三種結局。[V3 巡場與複驗](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/REVIEW-V3.md)。
-
 領任務前先讀 `AGENTS.md` 與 `framework/goal-charter.md`；
 領取格式與 PR 流程見 `CONTRIBUTING.md`。並行按結構塊
 拆分、檔案不重疊；整合 / 驗收串行。完成後把任務移到
@@ -85,6 +81,11 @@
 - [ ] BH 試玩回饋處理（v8 已發 BH 的 Muse）
 
 ## 已完成（節錄）
+
+### [x] 望雲村 V3 場景、人物與音樂複驗
+- 2027-01-01 Codex 完成開發與雲端複驗。範圍為正式遊戲、測試、素材與知識樹。
+- 用同機位和玩家路線重驗取水、井與攤車、室內出口和對話，保留三種結局。[V3 巡場與複驗](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/REVIEW-V3.md)。
+- [完整驗收與效能比較](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/QA-V3.md) ｜ [PR #7](https://github.com/fallrising/game-dev-lab/pull/7)。保留玩家與實體裝置複驗。
 
 - [x] 2027-01-01 Codex 接續 `task/wangyun-playtest-fixes`，望雲村借燈、獨奏與人物近景。[測試與通關](games/wangyun-village/PLAYTEST-FIXES.md)、[試聽](games/wangyun-village/docs/media/lantern.mp3)、[六人近景](games/wangyun-village/docs/img/face-compare.webp)。真人試玩待複驗。
 - [x] 望雲村正式版 V2 試玩修復、遊戲內手冊、繁體字型、配音、三結局及收支模擬。[證據與真機複驗清單](games/wangyun-village/PLAYTEST-FIXES.md) · [設計案例](framework/cases/wangyun-playtest.md)

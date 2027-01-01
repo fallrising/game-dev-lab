@@ -1,5 +1,7 @@
 # 望雲村 V3 巡場與複驗
 
+[完整驗收與效能比較](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/QA-V3.md) ｜ [測試輸出選錄](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/QA-V3.txt)
+
 [PR #7](https://github.com/fallrising/game-dev-lab/pull/7) · [修改前的程式](https://github.com/fallrising/game-dev-lab/tree/2cb324337fbb99a4849683b37e01053816cbf686/games/wangyun-village) · [修改後的正式遊戲](https://github.com/fallrising/game-dev-lab/tree/task/wangyun-art-audio-v3/games/wangyun-village) · [現行 Pages](https://fallrising.github.io/game-dev-lab/)
 
 先看[挑水與 19 人工作表](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/WORK-V3.md)、[人物原尺寸近景](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/FACES-V3.md)及[聲音、交手與結局試聽](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/AUDIO-V3.md)。目前 Pages 是已部署版本，PR 尚未合併。
