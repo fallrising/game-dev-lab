@@ -2,7 +2,7 @@
 
 ## V3 驗收界線
 
-[完整驗收與效能比較](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/QA-V3.md) ｜ [測試輸出選錄](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/QA-V3.txt) ｜ [同局有聲實錄](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/walk-v3.mp4) ｜ [推車與汲水補拍](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/cart-v3.mp4)
+[完整驗收與效能比較](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/QA-V3.md) ｜ [測試輸出選錄](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/QA-V3.txt) ｜ [同局有聲實錄](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/walk-v3.mp4) ｜ [推車與汲水補拍](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/cart-v3.mp4)
 
 初巡 1,344 個機位及 140 個沿牆機位。兩個梅樹盲點定點複驗後超過 70%。井、攤、推車四向測試中人形最少 77.4%，道具最少 85.2%。保留兩村 0.8 米疑似隱形牆、實牆穿入時的整體退讓與臨近重疊問題。
 

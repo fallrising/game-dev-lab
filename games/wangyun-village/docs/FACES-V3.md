@@ -23,19 +23,19 @@
 
 | 人物 | 遊戲原圖 1920 × 1080 | 看哪裡 |
 | --- | --- | --- |
-| 主角沈雲歸 | [村口跟隨](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/face-v3/hero.webp) | 原劇情首段無主角台詞，使用正常轉向和滾輪最近檔，臉只佔畫面一小部分 |
-| 許掌櫃 | [V2](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/face-v3/innkeeper-v2.webp) → [V3](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/face-v3/innkeeper.webp) | 客棧隔櫃，檢查冠帽、鬍鬚、眼窩的明暗 |
-| 挑水嫂 | [V2](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/face-v3/water-v2.webp) → [V3](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/face-v3/water.webp) | 井邊，檢查工作被打斷時眼神和轉身 |
-| 顧長亭 | [V2](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/face-v3/gu-v2.webp) → [V3](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/face-v3/gu.webp) | 日光裡的眉峰、臉頰舊傷、灰髮和下巴鬚根，舊版正值眨眼 |
-| 石榴 | [夜巷](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/face-v3/shiliu.webp) | 夜色下較圓的臉型、眼睛和手勢 |
-| 灶婆婆 | [石匠村](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/face-v3/zaopo.webp) | 深眼窩、下瞼袋、耳鬢、顴骨與頸部銜接 |
-| 陸聽雪 | [劍塚](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/face-v3/lu.webp) | 白髮層次、淚痣、虹膜冷色與唇色 |
+| 主角沈雲歸 | [村口跟隨](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/hero.webp) | 原劇情首段無主角台詞，使用正常轉向和滾輪最近檔，臉只佔畫面一小部分 |
+| 許掌櫃 | [V2](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/innkeeper-v2.webp) → [V3](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/innkeeper.webp) | 客棧隔櫃，檢查冠帽、鬍鬚、眼窩的明暗 |
+| 挑水嫂 | [V2](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/water-v2.webp) → [V3](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/water.webp) | 井邊，檢查工作被打斷時眼神和轉身 |
+| 顧長亭 | [V2](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/gu-v2.webp) → [V3](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/gu.webp) | 日光裡的眉峰、臉頰舊傷、灰髮和下巴鬚根，舊版正值眨眼 |
+| 石榴 | [夜巷](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/shiliu.webp) | 夜色下較圓的臉型、眼睛和手勢 |
+| 灶婆婆 | [石匠村](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/zaopo.webp) | 深眼窩、下瞼袋、耳鬢、顴骨與頸部銜接 |
+| 陸聽雪 | [劍塚](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/lu.webp) | 白髮層次、淚痣、虹膜冷色與唇色 |
 
-[八人同機位並排](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/face-v3/compare.webp)每組左舊右新，依次為主角、挑水嫂、掌櫃、顧長亭、陸聽雪、石榴、灶婆婆與老農。[全員正面](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/face-v3/front.webp)和[全員轉側](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/face-v3/turn.webp)包括兩位敵人與兩套換裝。裝備欄工具保留 480 × 480 的原生取景，沒有拉伸重採樣。用[正面題](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/face-v3/match-front.png)與[轉側題](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/face-v3/match-turn.png)檢查能否單靠臉部辨識，從左到右、從上到下編號，主角換裝可重複配對。作答後再開[答案](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/face-v3/match-key.json)。
+[八人同機位並排](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/compare.webp)每組左舊右新，依次為主角、挑水嫂、掌櫃、顧長亭、陸聽雪、石榴、灶婆婆與老農。[全員正面](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/face-v3/front.webp)和[全員轉側](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/face-v3/turn.webp)包括兩位敵人與兩套換裝。裝備欄工具保留 480 × 480 的原生取景，沒有拉伸重採樣。用[正面題](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/match-front.png)與[轉側題](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/match-turn.png)檢查能否單靠臉部辨識，從左到右、從上到下編號，主角換裝可重複配對。作答後再開[答案](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/face-v3/match-key.json)。
 
 ## 對話動作
 
-[許掌櫃說話及眨眼](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/portrait-v3.mp4)取自高畫質正式遊戲對話鏡頭，畫布 960 × 540、每秒 12 格、連續 2.5 秒，保留整個畫面和字幕。這段短片專看表情，無聲。[重拍程式](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tools/face-film.mjs)在櫃前等到下一次自然眨眼前約 1.9 秒才搭話，避開最初的轉場，再依遊戲時間等距錄製 30 格。沒有手動設定表情、替換角色材質、補幀或後製修臉。
+[許掌櫃說話及眨眼](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/portrait-v3.mp4)取自高畫質正式遊戲對話鏡頭，畫布 960 × 540、每秒 12 格、連續 2.5 秒，保留整個畫面和字幕。這段短片專看表情，無聲。[重拍程式](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tools/face-film.mjs)在櫃前等到下一次自然眨眼前約 1.9 秒才搭話，避開最初的轉場，再依遊戲時間等距錄製 30 格。沒有手動設定表情、替換角色材質、補幀或後製修臉。
 
 已在無顯示器環境完整播放，另取全片與眨眼前後的連續畫格檢視。第一格保留正在淡出的介面。約 1.08 秒閉眼，1.17 秒半開，1.25 秒睜開。下頜相對靜止角在 0 至 0.130 弧度之間。閉眼時上眼瞼還有折角，每秒 12 格只能看到幾格過渡，仍待真機檢視。
 

@@ -8,7 +8,7 @@
 
 ## 從村口到客棧
 
-[83 秒連續有聲實錄](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/walk-v3.mp4) ｜ [35 秒推車近繞與井前跟拍](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/cart-v3.mp4) ｜ [61 秒挑水與各站側拍](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/chores-v3.mp4) ｜ [掌櫃細部動態](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/portrait-v3.mp4)
+[83 秒連續有聲實錄](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/walk-v3.mp4) ｜ [35 秒推車近繞與井前跟拍](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/cart-v3.mp4) ｜ [61 秒挑水與各站側拍](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/chores-v3.mp4) ｜ [掌櫃細部動態](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/portrait-v3.mp4)
 
 | 有聲實錄 | 畫面與聽點 |
 | --- | --- |
@@ -22,9 +22,9 @@
 [錄製程式](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tools/route-v3.mjs)以 `FPS=6 node tools/route-v3.mjs shots/walk` 跑建置版。只在開頭放置角色、指定時間及略過教學。用腳本輸入移動方向、鏡頭與交談，保留碰撞和換區，選項頁呼叫結束對話。這一段沒有拼接，保留 HUD。Chromium 軟體算圖，按遊戲時間每秒 30 步、取 6 張，768 × 432 共 498 張。Web Audio 在每格界線等畫面，同局輸出 32 kHz 雙聲道，未另配樂。這是開發中途的建置，早於最後的髮際、對話取景、地表、梅枝與招呼淡出返修。錄影幀率不代表實機性能。
 
 
-[補拍東街推車與井邊](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/cart-v3.mp4)用 `FPS=8 node tools/route-v3.mjs shots/cart --cart`。這一段同樣無剪接，768 × 432 共 280 格。第 0 至 5 秒從門柱旁繞到車輪、罈子和把手，再走回主街。第 12 至 24 秒從側後方看挑水嫂提兩桶，25 秒後跟著她走到花缸，最後靠近攤位。可聽見鐵砧、貨郎、井繩、兩次入水、澆花和孩子說話。這一輪重新拉開玩家與鏡頭的距離、轉向井側，沒有使用隱藏主角的檢查鏡頭。兩段影片分開拍攝。
+[補拍東街推車與井邊](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/cart-v3.mp4)用 `FPS=8 node tools/route-v3.mjs shots/cart --cart`。這一段同樣無剪接，768 × 432 共 280 格。第 0 至 5 秒從門柱旁繞到車輪、罈子和把手，再走回主街。第 12 至 24 秒從側後方看挑水嫂提兩桶，25 秒後跟著她走到花缸，最後靠近攤位。可聽見鐵砧、貨郎、井繩、兩次入水、澆花和孩子說話。這一輪重新拉開玩家與鏡頭的距離、轉向井側，沒有使用隱藏主角的檢查鏡頭。兩段影片分開拍攝。
 
-[原版客棧短片](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/inn-v2.mp4)與[V3 同機位客棧短片](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/inn-v3.mp4)都以 1280 × 720、每秒 8 格記錄走向顧長亭的四秒，兩段都無聲。下表為遊戲建置版保留介面的同機位影像，每張 960 × 540。[巡場腳本](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tools/survey-v3.mjs)使用中畫質，固定出生點、偏航、時辰和步數。草葉、粒子、人物閒置相位有隨機差異。兩輪對照分別取自 main 與 V3 開發中版本，因而能看到其後再修的握姿、井架或髮際。沒有補畫或替換遊戲內容。
+[原版客棧短片](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/inn-v2.mp4)與[V3 同機位客棧短片](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/inn-v3.mp4)都以 1280 × 720、每秒 8 格記錄走向顧長亭的四秒，兩段都無聲。下表為遊戲建置版保留介面的同機位影像，每張 960 × 540。[巡場腳本](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tools/survey-v3.mjs)使用中畫質，固定出生點、偏航、時辰和步數。草葉、粒子、人物閒置相位有隨機差異。兩輪對照分別取自 main 與 V3 開發中版本，因而能看到其後再修的握姿、井架或髮際。沒有補畫或替換遊戲內容。
 
 | 清晨七點零五分 | 同機位 | 觀察 |
 |---|---|---|

@@ -1,16 +1,16 @@
 # 〈井上弦〉與村裡的工作聲
 
-[從東街到客棧再出門，83 秒原聲](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/walk-v3.mp4)。第 10 秒前後有井繩和水聲，24 秒澆花，43 秒進室，54 秒對話，78 秒回村。整段按遊戲時間解碼監聽，AAC 最高峰 −3.4 dBFS，平均 −30.7 dBFS，未測到連續半秒低於 −52 dB 的靜音。片中靠近掌櫃剛聽見招呼就進了正式對話，舊播放節點會立即停止。複聽後在[人聲處理](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/src/audio.ts)加上 65 毫秒招呼收音、18 毫秒翻頁收音和下一句的最早起音時間。[測試](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tests/audio.test.ts)分別驗證上一句還在下載、已經出聲和關閉語音三種情形。互動優先，提早翻頁仍可能略過句尾。
+[從東街到客棧再出門，83 秒原聲](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/walk-v3.mp4)。第 10 秒前後有井繩和水聲，24 秒澆花，43 秒進室，54 秒對話，78 秒回村。整段按遊戲時間解碼監聽，AAC 最高峰 −3.4 dBFS，平均 −30.7 dBFS，未測到連續半秒低於 −52 dB 的靜音。片中靠近掌櫃剛聽見招呼就進了正式對話，舊播放節點會立即停止。複聽後在[人聲處理](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/src/audio.ts)加上 65 毫秒招呼收音、18 毫秒翻頁收音和下一句的最早起音時間。[測試](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tests/audio.test.ts)分別驗證上一句還在下載、已經出聲和關閉語音三種情形。互動優先，提早翻頁仍可能略過句尾。
 
 ## 試聽
 
-[各地與三結局，2 分 12 秒](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/airs-v3.mp3) 是每段 12 秒的抽樣合輯。總音量全開，每段首尾有短淡入淡出。依次為 0:00 晨霧、0:12 市集、0:24 客棧、0:36 鐵匠鋪、0:48 雨、1:00 夜、1:12 山道、1:24 劍塚、1:36 晴、1:48 守、2:00 同守。
+[各地與三結局，2 分 12 秒](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/airs-v3.mp3) 是每段 12 秒的抽樣合輯。總音量全開，每段首尾有短淡入淡出。依次為 0:00 晨霧、0:12 市集、0:24 客棧、0:36 鐵匠鋪、0:48 雨、1:00 夜、1:12 山道、1:24 劍塚、1:36 晴、1:48 守、2:00 同守。
 
 | 聲軌 | 聽點 |
 |---|---|
-| [改前〈借燈〉](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/lantern-v2.mp3) ／ [改後〈井上弦〉](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/lantern-v3.mp3) | 同一條 32 秒事件軸。風先起，約 1.8 秒落第一指。8 秒入市集，12 秒到溪邊，16.5 秒彈劍，19.5 秒入劍塚，23 秒開戰，28.3 秒收劍聽回話。 |
-| [普通交手與守劍人](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/duel-v3.mp3) | 28 秒，先聽山道交手。12 秒到劍塚，14 秒守劍人接戰。保留風聲，省去刀劍碰撞，方便聽兩段速度、低弦和斷奏。 |
-| [村裡的工作聲](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/work-v3.mp3) | 26 秒，關琴、留環境。從 0.5 秒起每隔 1.2 秒左右交替。依次為拉繩、入水、滿桶、負重腳步、倒水、空桶、回程腳步、掃地、擦桌、打鐵、風箱、搗藥、洗衣、採茶、鋤土、落子、攪鍋、理貨、紙頁、鑿石與織機。 |
+| [改前〈借燈〉](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/lantern-v2.mp3) ／ [改後〈井上弦〉](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/lantern-v3.mp3) | 同一條 32 秒事件軸。風先起，約 1.8 秒落第一指。8 秒入市集，12 秒到溪邊，16.5 秒彈劍，19.5 秒入劍塚，23 秒開戰，28.3 秒收劍聽回話。 |
+| [普通交手與守劍人](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/duel-v3.mp3) | 28 秒，先聽山道交手。12 秒到劍塚，14 秒守劍人接戰。保留風聲，省去刀劍碰撞，方便聽兩段速度、低弦和斷奏。 |
+| [村裡的工作聲](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/work-v3.mp3) | 26 秒，關琴、留環境。從 0.5 秒起每隔 1.2 秒左右交替。依次為拉繩、入水、滿桶、負重腳步、倒水、空桶、回程腳步、掃地、擦桌、打鐵、風箱、搗藥、洗衣、採茶、鋤土、落子、攪鍋、理貨、紙頁、鑿石與織機。 |
 
 [改前版本](https://github.com/fallrising/game-dev-lab/tree/2cb324337fbb99a4849683b37e01053816cbf686/games/wangyun-village)與本版都從建置後的 GameAudio 取樣。上表是固定站位與事件時序的 OfflineAudioContext 試聽，音效長短與音樂轉場走正式遊戲邏輯。工作聲以固定順序單獨觸發，動作同步另看連續遊戲影片。試聽檔供審查，遊戲啟動不下載這些 MP3。
 
@@ -38,6 +38,6 @@
 
 ## 實時訊號複驗
 
-[第二次室外跟拍](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/cart-v3.mp4)保留遊戲音量。0 至 5 秒先有鐵砧，貨郎說話時撥弦退下。15 秒左右能分出井繩和入水，靠近花缸再聽到傾倒聲。工作試聽把場景以外的聲音關掉，實際遊戲裡的工作聲比配音小。
+[第二次室外跟拍](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/cart-v3.mp4)保留遊戲音量。0 至 5 秒先有鐵砧，貨郎說話時撥弦退下。15 秒左右能分出井繩和入水，靠近花缸再聽到傾倒聲。工作試聽把場景以外的聲音關掉，實際遊戲裡的工作聲比配音小。
 
 首次 [Chromium 即時音訊測量](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tools/audio-live.mjs)報開場沒有風。加入計時後確認第一筆資料已到第 17.42 秒，錯過原有的前 1.3 秒。只提早掛接仍偶有漏取，於是改為等標題首幀合成後再觸控，在同次 pointerdown 接上量表，另要求前 1.3 秒確有樣本。時間、振幅與靜音門檻均保留。再跑兩次，分別取得 25 和 28 個開場樣本，音樂皆為 0、混音峰值為 0.02885 和 0.02592。第 1.8 秒後獨奏峰值分別為 0.247 和 0.267。觸控、鍵盤恢復、設定試聽、重劈、語音和關閉分軌皆通過。實體裝置的聲音政策及響度仍待確認。

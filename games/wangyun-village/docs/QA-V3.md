@@ -4,9 +4,9 @@
 
 ## 從玩家位置檢查
 
-1. [有聲入村、工作、看門與對話，83 秒](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/walk-v3.mp4)。從東街到櫃檯再回村，按遊戲時間連續擷取。選項頁由錄製程式收起，完整劇情的存讀與選擇由下表五趟遊玩另測。
-2. [近繞推車、井邊、落擔與攤位，35 秒](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/cart-v3.mp4)。補第一段沒貼近推車、跟拍時主角擋手的缺口。
-3. [工作細部，61 秒](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/chores-v3.mp4)。無聲的檢查鏡頭。第一趟連續 25 秒，之後逐站換鏡位。看[逐人紀錄](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/WORK-V3.md)、[全圖照片與返修](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/REVIEW-V3.md)、[臉部與對話](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/FACES-V3.md)、[配樂與環境混音](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/AUDIO-V3.md)。
+1. [有聲入村、工作、看門與對話，83 秒](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/walk-v3.mp4)。從東街到櫃檯再回村，按遊戲時間連續擷取。選項頁由錄製程式收起，完整劇情的存讀與選擇由下表五趟遊玩另測。
+2. [近繞推車、井邊、落擔與攤位，35 秒](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/cart-v3.mp4)。補第一段沒貼近推車、跟拍時主角擋手的缺口。
+3. [工作細部，61 秒](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/chores-v3.mp4)。無聲的檢查鏡頭。第一趟連續 25 秒，之後逐站換鏡位。看[逐人紀錄](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/WORK-V3.md)、[全圖照片與返修](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/REVIEW-V3.md)、[臉部與對話](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/FACES-V3.md)、[配樂與環境混音](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/AUDIO-V3.md)。
 
 遊玩與拍攝均使用雲端 Chromium、Playwright 和建置版。通關使用[原有輸入測試](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tools/playthrough.mjs)。錄影使用[路線程式](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tools/route-v3.mjs)控制方向和視角，聲音取自同一次遊戲的 Web Audio 輸出。用影片解碼、畫面取樣和聲音回放檢查實際結果。這些紀錄沒有實體觸控、手把、音箱或獨立玩家的主觀驗收。
 
@@ -49,7 +49,7 @@
 
 ## 臉與聲音
 
-- `node tools/faces.mjs shots/faces` 與 `node tools/face-match.mjs shots/faces` 已執行。排除前一次生成的題板後重跑，24 組正側面。由看過角色的製作者判讀，結果不具獨立盲測效力。另看十張 1920 × 1080 原尺寸實拍和[眨眼片段](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/portrait-v3.mp4)。
+- `node tools/faces.mjs shots/faces` 與 `node tools/face-match.mjs shots/faces` 已執行。排除前一次生成的題板後重跑，24 組正側面。由看過角色的製作者判讀，結果不具獨立盲測效力。另看十張 1920 × 1080 原尺寸實拍和[眨眼片段](https://github.com/fallrising/game-dev-lab/releases/download/wangyun-v3-evidence/portrait-v3.mp4)。
 - `npm run audio` 輸出 21 組響度、動態與峰值。含三個結局及交手。另聽前後試聽、場景、工作音效和兩段有聲實錄。
 - `node tools/audio-live.mjs` 初始化後監聽太晚，曾漏掉前 1.3 秒，首筆掛接時音訊時鐘已 17.42 秒。修正量測時機後連跑兩次，首筆有效讀值為 0.412 和 0.421 秒。確認先有環境聲、再有撥弦。音量關閉、鍵盤恢復、試聽、重劈與配音皆通過。
 
