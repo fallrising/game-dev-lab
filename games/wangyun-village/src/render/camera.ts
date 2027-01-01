@@ -74,9 +74,22 @@ export class Rig {
   /** 兩人的鏡頭都站在連線的同一側，切換說話的人時視線方向才接得上。回傳機位、注視點、視角，以及鏡頭靠在誰身邊（被擋住時往誰那裡縮）。 */
   private frame(w: Way, onB: boolean, a: THREE.Vector3, b: THREE.Vector3, tall: boolean): { eye: THREE.Vector3; look: THREE.Vector3; fov: number; from: THREE.Vector3 } {
     const p = onB ? a : b, q = onB ? b : a, d = b.clone().sub(a).setY(0).normalize(), n = new THREE.Vector3(d.z, 0, -d.x).multiplyScalar(w.side), look = q.clone();
-    if (w.kind === 'one') { look.y -= tall ? 0.30 : 0.17; return { eye: q.clone().addScaledVector(d, Math.cos(w.u) * (onB ? -ONE : ONE)).addScaledVector(n, Math.sin(w.u) * ONE).setY(q.y + 0.03), look, fov: tall ? 44 : 31, from: q }; }
-    if (w.kind === 'two') { const lo = Math.min(a.y, b.y); look.copy(a).lerp(b, onB ? 0.62 : 0.38); const eye = look.clone().addScaledVector(n, 1.55).addScaledVector(d, (onB ? -0.7 : 0.7) * w.v).setY(lo + 0.34); look.y = (lo + q.y) / 2 - 0.27; return { eye, look, fov: 36, from: p }; }
-    look.addScaledVector(n, -0.12); look.y -= 0.17; return { eye: p.clone().addScaledVector(d, onB ? -w.u : w.u).addScaledVector(n, w.v).setY(p.y * 0.35 + q.y * 0.65 + 0.05), look, fov: 31, from: p };
+    if (w.kind === 'one') { look.y -= tall ? 0.20 : 0.09; return { eye: q.clone().addScaledVector(d, Math.cos(w.u) * (onB ? -ONE : ONE)).addScaledVector(n, Math.sin(w.u) * ONE).setY(q.y + 0.03), look, fov: tall ? 32 : 20, from: q }; }
+    if (w.kind === 'two') {
+      const lo = Math.min(a.y, b.y);
+      look.copy(a).lerp(b, onB ? .53 : .47);
+      const eye = look.clone().addScaledVector(n, 1.55).addScaledVector(d, (onB ? -.7 : .7) * w.v).setY(lo + .34);
+      look.y = (lo + q.y) / 2 - .27;
+      // 站位隔著桌子或高低差大時，避免旁聽者只剩半張臉貼在畫面邊緣。
+      const aspect = this.cam.aspect;
+      const fov = Math.max(36, 2 * Math.atan((.55 * a.distanceTo(b) + .25) / (1.55 * aspect)) * 180 / Math.PI);
+      return { eye, look, fov, from: p };
+    }
+    // 越肩鏡頭保留原本避障的站位，依頭部距離調鏡頭焦距，讓正說話的人佔約三分之一畫高。
+    const eye = p.clone().addScaledVector(d, onB ? -w.u : w.u).addScaledVector(n, w.v).setY(p.y * 0.35 + q.y * 0.65 + 0.05);
+    const fov = cl(Math.atan(.345 / eye.distanceTo(q)) * 360 / Math.PI, 15, 31);
+    look.addScaledVector(n, -.10); look.y -= .095;
+    return { eye, look, fov, from: p };
   }
   /** 有東西擋著就把機位往 from 那邊收，在屋裡不穿牆；只拍一人時改用視角補回來，臉不會因此變大。回傳收到幾成。 */
   private seat(f: { eye: THREE.Vector3; fov: number; from: THREE.Vector3 }, one: boolean, [space, room]: [Space | null, readonly number[] | null]): number {
@@ -99,9 +112,10 @@ export class Rig {
   get talkSide() { return this.way.side; }
   /** 每種取景、左右兩側都試一遍，比的是收過之後實際落腳的機位：看得見臉、不貼臉、兩人中間沒杵著東西的優先。 */
   startTalk(a: THREE.Vector3, b: THREE.Vector3, space: Space | null, room: readonly number[] | null = null) {
-    this.talk = { a: a.clone(), b: b.clone(), speaker: 'b' }; this.mode = 'talk'; this.where = [space, room]; const tall = this.upright = this.tallView, high = Math.abs(a.y - b.y) > 0.2; let best = -1e9;
+    this.talk = { a: a.clone(), b: b.clone(), speaker: 'b' }; this.mode = 'talk'; this.where = [space, room]; const tall = this.upright = this.tallView, high = Math.abs(a.y - b.y) > 0.35; // 低頭工作的站姿，仍優先正面越肩
+    let best = -1e9;
     for (const c of tall ? TALL_WAYS : WAYS) for (const side of [1, -1]) {
-      const w: Way = { ...c, side }; let v = c.kind === 'two' && high ? 1.2 : c.base, back = 0;
+      const w: Way = { ...c, side }; let v = c.kind === 'two' && high ? .42 : c.base, back = 0;
       for (const onB of [true, false]) {
         const f = this.frame(w, onB, a, b, tall), q = onB ? b : a, k = this.seat(f, c.kind === 'one', this.where), e = f.eye; let bad = 3 * (1 - k) + 1.7 * Math.max(0, 1.5 - Math.hypot(e.x - q.x, e.z - q.z));
         if (space) { bad += 4 * (1 - space.raycast(q.x, q.z, e.x, e.z, 0.1, EYE)); if (c.kind !== 'one' && space.raycast((a.x + b.x) / 2, (a.z + b.z) / 2, e.x, e.z, 0.1, EYE) < 1) bad += 0.8; } if (this.veiled(e, q) || (space && this.posted(e, q, space))) bad += 3;

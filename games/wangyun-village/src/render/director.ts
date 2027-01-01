@@ -7,12 +7,14 @@ import type { Actor, Battle, BattleEvent } from '../sim/battle.ts';
 import { rainAmount, timeOfDay } from '../sim/clock.ts';
 import type { GameCore } from '../sim/core.ts';
 import { evalCondition } from '../sim/dsl.ts';
-import { npcPose, type NpcPose } from '../sim/schedule.ts';
+import { npcPose, placeRef, type NpcPose } from '../sim/schedule.ts';
 import { actAt, Beast, type CharLib, Human, loadChars } from './actors.ts';
 import type { Assets } from './assets.ts';
 import { Body } from './body.ts';
 import { Rig } from './camera.ts';
 import { Critters } from './critters.ts';
+import { workSound } from '../workSounds.ts';
+import { WaterYoke } from './water.ts';
 import type { Spot } from '../audio.ts';
 import type { Doll } from './doll.ts';
 import type { Gfx } from './gfx.ts';
@@ -23,8 +25,8 @@ import { COLD_C, GOLD, INK, RED, SPARK, Vfx, WIND_C } from './vfx.ts';
 import type { Lamp } from './arch.ts';
 import { LampPool, type Lib, loadLib, ZoneView } from './zoneview.ts';
 
-export interface FrameInput { dt: number; alpha: number; clock: number; battle: Battle | null; lock: string | null; talking: string | null; /** 對話的人還沒轉過身來 */ back?: boolean; heroTalk: boolean; auto: boolean; paused: boolean; heroAct?: string | null; /** 停著模擬、但主角正走向定位 */ heroWalk?: boolean }
-interface NpcView { h: Human; x: number; z: number; face: number; vx: number; vz: number; pose: NpcPose | null; seen: boolean; /** 站在鏡頭與主角之間時變淡的程度 */ veil: number }
+export interface FrameInput { dt: number; alpha: number; clock: number; battle: Battle | null; lock: string | null; talking: string | null; /** 對話的人還沒轉過身來 */ back?: boolean; heroTalk: boolean; speaking?: boolean; blockElbow?: boolean; auto: boolean; paused: boolean; heroAct?: string | null; /** 停著模擬、但主角正走向定位 */ heroWalk?: boolean }
+interface NpcView { h: Human; x: number; z: number; face: number; vx: number; vz: number; pose: NpcPose | null; seen: boolean; /** 站在鏡頭與主角之間時變淡的程度 */ veil: number; aside?: number }
 type FoeView = { h: Human | Beast | null; fade: number; dead: number; /** 退場：最後站的地方 */ leave?: Actor; /** 近身互讓時模型往外挪的量 */ px: number; pz: number };
 const angDiff = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const SWORD_BY_FOE: Record<string, string> = { gu: 'gu', lu: 'lu' };
@@ -36,7 +38,7 @@ const SKILL_C: Record<string, readonly [number, number, number]> = { wind: WIND_
 /** 進場景前要備妥的村民：一進來就看得到、又沒幾個人的地方，不能讓人憑空冒出來。其餘在背景補齊，敵人由區域資料推得。 */
 export const CAST: Record<string, string[]> = { mason: ['zaopo', 'shitou'] };
 export class Director {
-  /** 對話時補在說話者斜前方的一盞柔光，讓五官有明暗。 */ private key: Lamp = { x: 0, y: 0, z: 0, c: '#ffe0c0', i: 2.6, r: 2.6, night: false, pri: 9 };
+  /** 對話時補在說話者斜前方的一盞柔光，讓五官有明暗。 */ private key: Lamp = { x: 0, y: 0, z: 0, c: '#ffebd9', i: 1.72, r: 2.6, night: false, pri: 9 };
   rig: Rig; view: ZoneView | null = null; lib!: Lib; chars!: CharLib; vfx!: Vfx; lamps!: LampPool; hero!: Human; private heroSkin = ''; npcs = new Map<string, NpcView>(); foes = new Map<string, FoeView>(); private views = new Map<string, ZoneView>(); private pick = new Map<string, THREE.Object3D>(); private cr: Critters | null = null; private prev = new Map<string, [number, number, number]>(); private heroPos = new THREE.Vector3(); private heroVel = new THREE.Vector3(); private wind = 1; private gust = 0; rain = 0; hourOverride: number | null = null; private pickKey = ''; private loading = new Set<string>(); private gearKey = ''; private inFightT = 0; private stepDelay = 0; onStep: ((surface: string, run: boolean) => void) | null = null; private slow = 1; private slowT = 0; private dummyT = new Map<THREE.Mesh, number>(); quiet = false; shotHour = false; private tmp = new THREE.Vector3(); showHero = true; doll: Doll | null = null; dollOn = false;
   constructor(public gfx: Gfx, public assets: Assets, public data: GameData) { this.rig = new Rig(gfx.camera); }
   async load(first: string[], progress: (k: number) => void) {
@@ -77,7 +79,7 @@ export class Director {
     // 主角
     const b = o.battle; let hx = s.pos[0], hz = s.pos[1], hf = s.face; if (b) { [hx, hz, hf] = this.lerp(b.player, o.alpha); } const gy = G(hx, hz), hy = (this.heroY = this.rig['snap'] || Math.abs(gy - this.heroY) > 0.7 ? gy : this.heroY + (gy - this.heroY) * (1 - Math.exp(-dt * 20))); /* 上下台階是抬腳，不是瞬間跳一截 */ this.heroPos.set(hx, hy, hz); this.heroVel.set(b?.player.vx ?? 0, 0, b?.player.vz ?? 0); const fight = !!b?.inCombat; this.inFightT = fight || b?.player.state === 'attack' || b?.player.state === 'guard' ? 2.6 : Math.max(0, this.inFightT - dt);
     nearestLog(v.layout.props, G, hx, hz, this.hero.body.cm.log.value);
-    const H = this.hero; H.body.root.visible = this.showHero; H.body.cm.hit.value.w = Math.max(0, H.body.cm.hit.value.w - dt * 6); if (this.showHero) { const d = { x: hx, y: hy, z: hz, face: hf, vx: this.heroVel.x, vz: this.heroVel.z }; const lk = o.talking ? this.npcs.get(o.talking) : null; H.body.look = lk ? lk.h.head(new THREE.Vector3()) : o.lock && b?.find(o.lock) ? this.at(o.lock, 0.75, new THREE.Vector3()) : null; H.talking = o.heroTalk; if (b && !o.paused) H.fight(b.player, d, dt * this.slow, G, this.inFightT > 0); else H.live(o.heroWalk ? d : { ...d, vx: 0, vz: 0 }, o.heroAct ?? 'idle', dt, G); this.footsteps(d, b?.player.state === 'free' && !o.paused, dt, zone.surface); }
+    const H = this.hero; H.body.root.visible = this.showHero; H.body.cm.hit.value.w = Math.max(0, H.body.cm.hit.value.w - dt * 6); if (this.showHero) { const d = { x: hx, y: hy, z: hz, face: hf, vx: this.heroVel.x, vz: this.heroVel.z }; const lk = o.talking ? this.npcs.get(o.talking) : null; H.body.look = lk ? lk.h.head(new THREE.Vector3()) : o.lock && b?.find(o.lock) ? this.at(o.lock, 0.75, new THREE.Vector3()) : null; H.talking = o.heroTalk && o.speaking !== false; if (b && !o.paused) H.fight(b.player, d, dt * this.slow, G, this.inFightT > 0); else H.live(o.heroWalk ? d : { ...d, vx: 0, vz: 0 }, o.heroAct ?? 'idle', dt, G); this.footsteps(d, b?.player.state === 'free' && !o.paused, dt, zone.surface); }
     { const r = U.uRim.value, k = v.indoor ? 0 : U.uLamp.value * (this.inFightT > 0 ? 1 : 0.3); r.w += (k - r.w) * Math.min(1, dt * 3); } // 夜裡的月光輪廓：交手時加重
     U.uHero.value.copy(this.heroPos); if (this.rig.mode === 'shot') U.uHero.value.y = -100; /* 固定機位不替主角挖開枝葉 */ this.drawCast(dt, G);
     if (!b) U.uSee.value.w = 0; const cut = !!this.rig['snap']; if (b) this.drawFoes(b, o, dt * (o.paused ? 0.0001 : this.slow), G); this.drawNpcs(core, this.hourOverride === null ? o : { ...o, clock: Math.floor(o.clock / 1440) * 1440 + this.hourOverride * 60 }, dt, G, v); this.drawPickups(core, v); this.cr?.update(dt, this.heroPos, hour, this.rain, this.gfx.camera);
@@ -100,7 +102,7 @@ export class Director {
     }
     { const T = this.rig.mode === 'talk' ? this.rig.face : null; if (T) this.gfx.focus = c.position.distanceTo(T); this.gfx.dof += ((T ? 1 : 0) - this.gfx.dof) * Math.min(1, dt * 5); }
     const foc = this.rig.mode === 'follow' || this.rig.mode === 'talk' ? this.heroPos : c.getWorldDirection(new THREE.Vector3()).setY(0).normalize().multiplyScalar(11).add(c.position); if (foc !== this.heroPos) foc.y = G(foc.x, foc.z); // 過場鏡頭離主角很遠：草木跟著鏡頭長，不跟主角
-    v.update(c, foc, this.rain, dt); { const T = this.rig.mode === 'talk' ? this.rig.face : null; if (T) { const f = T, e = this.tmp.copy(c.position).sub(f).setY(0).normalize(); this.key.x = f.x + e.x * 0.85 + e.z * 0.75 * this.rig.talkSide; this.key.z = f.z + e.z * 0.85 - e.x * 0.75 * this.rig.talkSide; this.key.y = f.y + 0.42; } this.lamps.update(T ? [...v.lamps, this.key] : this.vfx.fires.length ? [...v.lamps, ...this.vfx.fires] : v.lamps, c.position, this.heroPos, dt); } this.gfx.hurt = Math.max(0, this.gfx.hurt - dt * 1.6); this.gfx.flash = Math.max(0, this.gfx.flash - dt * 4.5); /* 交手時四周略暗，決勝的那一刻再收緊；收得快、放得慢 */ { const G_ = this.gfx, k = (this.hushT -= dt) > 0 ? this.hushK : fight ? 0.16 : 0; G_.hush += (k - G_.hush) * (1 - Math.exp(-dt * (k > G_.hush ? 14 : 3.5))); }
+    v.update(c, foc, this.rain, dt); { const T = this.rig.mode === 'talk' ? this.rig.face : null; if (T) { const f = T, e = this.tmp.copy(c.position).sub(f).setY(0).normalize(); this.key.x = f.x + e.x * 0.85 + e.z * 0.96 * this.rig.talkSide; this.key.z = f.z + e.z * 0.85 - e.x * 0.96 * this.rig.talkSide; this.key.y = f.y + 0.52; } this.lamps.update(T ? [...v.lamps, this.key] : this.vfx.fires.length ? [...v.lamps, ...this.vfx.fires] : v.lamps, c.position, this.heroPos, dt); } this.gfx.hurt = Math.max(0, this.gfx.hurt - dt * 1.6); this.gfx.flash = Math.max(0, this.gfx.flash - dt * 4.5); /* 交手時四周略暗，決勝的那一刻再收緊；收得快、放得慢 */ { const G_ = this.gfx, k = (this.hushT -= dt) > 0 ? this.hushK : fight ? 0.16 : 0; G_.hush += (k - G_.hush) * (1 - Math.exp(-dt * (k > G_.hush ? 14 : 3.5))); }
     if (this.fresh) { this.fresh = false; this.gfx.compile(); }
   }
   private footsteps(d: { x: number; z: number; vx: number; vz: number }, on: boolean, dt: number, surface: string) { const sp = Math.hypot(d.vx, d.vz);
@@ -145,13 +147,78 @@ export class Director {
   }
   private va = new THREE.Vector3(); private vb = new THREE.Vector3();
   // ---------- 村民 ----------
+  private yoke?: WaterYoke;
+  private work = new Map<string, Spot>();
   private drawNpcs(core: GameCore, o: FrameInput, dt: number, G: (x: number, z: number) => number, v: ZoneView) {
     Beast.cap = this.gfx.spec.fur;
+    this.work.clear();
+    if (v.id === 'village' && !this.yoke) {
+      this.yoke = new WaterYoke(this.chars.held);
+      v.group.add(this.yoke.root);
+      const [x, z] = this.data.zones.village!.places.well_side!.pos;
+      this.yoke.leave(x, G(x, z), z);
+    }
+    if (this.yoke) {
+      this.yoke.root.visible = !this.cast;
+      this.yoke.sounds.length = 0;
+    }
     for (const id of Object.keys(this.data.npcs)) {
-      const p = o.battle?.foes.some(f => f.kind === id && f.state !== 'dead') ? null : this.cast ? null : npcPose(this.data, id, core.state, o.clock); let n = this.npcs.get(id); if (!p || p.zone !== v.id) { if (n) { n.h.body.root.visible = false; n.seen = false; n.pose = p; } continue; }
+      const p = o.battle?.foes.some(f => f.kind === id && f.state !== 'dead') ? null : this.cast ? null : npcPose(this.data, id, core.state, o.clock); let n = this.npcs.get(id);
+      if (id === 'water' && v.id === 'village' && p?.waterTime === undefined) {
+        const [x, z] = this.data.zones.village!.places.well_side!.pos;
+        this.yoke!.leave(x, G(x, z), z);
+      }
+      if (!p || p.zone !== v.id) { if (n) { n.h.body.root.visible = false; n.seen = false; n.pose = p; } continue; }
       const dist = Math.hypot(p.x - this.heroPos.x, p.z - this.heroPos.z); if (!n) { if (dist > 46) continue; const g = this.chars.have(id); if (!g) { this.want(id); continue; } const h = new Human(this.chars, id, g); armFoe(h, id, SWORD_BY_FOE[id]); n = { h, x: p.x, z: p.z, face: p.face, vx: 0, vz: 0, pose: p, seen: false, veil: 0 }; this.npcs.set(id, n); this.gfx.scene.add(h.body.root); }
-      const talk = o.talking === id; if (!n.seen || Math.hypot(n.x - p.x, n.z - p.z) > 2.5) { n.x = p.x; n.z = p.z; n.face = p.face; n.h.body.teleport(); n.seen = true; } n.pose = p; n.h.body.root.visible = dist < 46; if (!n.h.body.root.visible) { n.x = p.x; n.z = p.z; continue; } const px = n.x, pz = n.z, k = Math.min(1, dt * 10); if (!talk) { n.x += (p.x - n.x) * k; n.z += (p.z - n.z) * k; } const vx = dt > 0 ? (n.x - px) / dt : 0, vz = dt > 0 ? (n.z - pz) / dt : 0; n.vx += (vx - n.vx) * Math.min(1, dt * 8); n.vz += (vz - n.vz) * Math.min(1, dt * 8); const place = this.data.zones[p.zone]!.places[p.place.split('.').pop()!], seat = !p.moving && !!place?.seat; const back = talk && !!o.back, want = talk && !seat && !back ? Math.atan2(this.heroPos.x - n.x, this.heroPos.z - n.z) : p.face; n.face += angDiff(n.face, want) * Math.min(1, dt * (talk ? 6 : 8)); const y = G(n.x, n.z) + (place?.y ?? 0) * (p.moving ? 0 : 1);
-      n.h.body.setLod(dist > this.gfx.spec.lod * 0.62); n.h.body.cloth = dist < 13; const near = dist < 4.2; n.h.body.look = (near || talk) && !back ? this.hero.head(new THREE.Vector3()) : null; n.h.talking = talk && !back && !o.heroTalk; const mv = p.moving && !talk; { const f = this.rig.mode === 'follow', nr = f ? this.gfx.camera.position.distanceTo(this.tmp.set(n.x, y + 1.1, n.z)) : 9; n.veil += ((f ? this.between(n.x, n.z) : 0) - n.veil) * Math.min(1, dt * 8); n.h.body.cm.dis.value = n.veil > 0.02 || nr < 2.6 ? -1 - n.veil * 0.78 : 0; n.h.bare(nr < 1.2 || n.veil > 0.5, () => n.h.live({ x: n.x, y, z: n.z, face: n.face, vx: mv ? n.vx : 0, vz: mv ? n.vz : 0 }, talk && !back && !['sit', 'read'].includes(p.act) ? 'talk' : actAt(p.act, p.place), dt, seat ? null : G, seat ? SEAT_Y : 0)); }
+      const talk = o.talking === id; if (!n.seen || Math.hypot(n.x - p.x, n.z - p.z) > 2.5) { n.x = p.x; n.z = p.z; n.face = p.face; n.h.body.teleport(); n.seen = true; n.aside = 0; } n.pose = p; n.h.body.root.visible = dist < 46; if (!n.h.body.root.visible) { n.x = p.x; n.z = p.z; continue; } const px = n.x, pz = n.z, k = Math.min(1, dt * 10); if (!talk) { n.x += (p.x - n.x) * k; n.z += (p.z - n.z) * k; } const vx = dt > 0 ? (n.x - px) / dt : 0, vz = dt > 0 ? (n.z - pz) / dt : 0; n.vx += (vx - n.vx) * Math.min(1, dt * 8); n.vz += (vz - n.vz) * Math.min(1, dt * 8); const place = this.data.zones[p.zone]!.places[placeRef(p.place)[1]], seat = !p.moving && !!place?.seat; const back = talk && !!o.back, want = talk && !seat && !back ? Math.atan2(this.heroPos.x - n.x, this.heroPos.z - n.z) : p.face; n.face += angDiff(n.face, want) * Math.min(1, dt * (talk ? 6 : 8)); const y = G(n.x, n.z) + (place?.y ?? 0) * (p.moving ? 0 : 1);
+      n.h.body.setLod(dist > this.gfx.spec.lod * 0.62); n.h.body.cloth = dist < 13; const near = dist < 4.2; n.h.body.look = (near || talk) && !back ? this.hero.head(new THREE.Vector3()) : null; n.h.talking = talk && !back && !o.heroTalk && o.speaking !== false; const mv = p.moving && !talk;
+      if (p.waterTime !== undefined) { n.x = p.x; n.z = p.z; }
+      // 挑水嫂與其他人同樣只在擋住主角時讓視線穿過。木擔、桶與繩子仍在原位。
+      const f = this.rig.mode === 'follow';
+      const nr = f ? this.gfx.camera.position.distanceTo(this.tmp.set(n.x, y + 1.1, n.z)) : 9;
+      n.veil += ((f ? this.between(n.x, n.z) : 0) - n.veil) * Math.min(1, dt * 8);
+      n.h.body.cm.dis.value = n.veil > 0.02 || nr < 2.6 ? -1 - n.veil * 0.78 : 0;
+      if (p.waterTime !== undefined) {
+        // 井沿的桶和木叉留在原位。挑擔途中才連人帶擔轉向來客。
+        const canTurn = p.waterTime > 11.55 && p.waterTime < 14.64 || p.waterTime > 19.42 && p.waterTime < 22.8;
+        const room = p.waterTime < 15 ? 15 - p.waterTime : 23.4 - p.waterTime;
+        n.aside = talk && canTurn ? angDiff(p.face, n.face) : (n.aside ?? 0) * Math.exp(-dt * 8);
+        n.face = p.face + n.aside * Math.max(0, Math.min(1, room / .36));
+        if (!talk) {
+          const working = p.waterTime < 10 || p.waterTime > 15 && p.waterTime < 18.6;
+          n.h.body.look = working ? new THREE.Vector3(p.x, y + .62, p.z + (p.waterTime < 10 ? -1 : 1)) : null;
+        }
+        n.h.carry({ x: p.x, y, z: p.z, face: n.face, vx: 0, vz: mv ? (p.waterTime < 20 ? 1 : -1) * this.data.npcs[id]!.speed : 0 }, p.waterTime, dt, G, this.yoke!, talk && !back && !canTurn ? angDiff(p.face, want) : 0);
+        if (!talk && dist < 12 && this.yoke!.sounds.some(q => q.k === 'splash')) {
+          this.drops(p.x, y + .31, p.z - 1.06, 12);
+        }
+        continue;
+      }
+      n.aside = 0;
+      const tongs = talk && !seat && id === 'zaopo';
+      n.h.elbow = tongs && o.blockElbow
+        ? new THREE.Vector3().setFromMatrixPosition(this.hero.body.by.get('lowerarm_r')!.matrixWorld)
+        : null;
+      n.h.bare(nr < 1.2 || n.veil > 0.5, () => n.h.live({ x: n.x, y, z: n.z, face: n.face, vx: mv ? n.vx : 0, vz: mv ? n.vz : 0 }, tongs ? 'tongs' : talk && !back && !seat ? 'talk' : actAt(p.act, p.place), dt, seat ? null : G, seat ? SEAT_Y : 0));
+      if (!talk && !p.moving) {
+        const cue = workSound(id, actAt(p.act, p.place), p.place, n.h, dt);
+        if (!cue) continue;
+        const reach = cue === 'wash' ? .52 : cue === 'chisel' ? .66 : .91;
+        const x = n.x + Math.sin(n.face) * reach, z = n.z + Math.cos(n.face) * reach;
+        this.work.set(id, {k: cue, x, z});
+        if (dist >= 12) continue;
+        if (cue === 'anvil' || cue === 'bellows') this.vfx.sparks(x, y + (cue === 'anvil' ? .9 : 1.04), z, 5, SPARK, 1.35);
+        if (cue === 'chisel') this.vfx.sparks(x, y + .47, z, 3, [.43, .38, .35], .62);
+        if (cue === 'wash') this.drops(x, y + .19, z, 6);
+        if ((cue === 'sweep' && this.rain < .15) || cue === 'plant') this.vfx.dust(x, z, 2, .32, .125);
+        if (cue === 'stir') this.vfx.mist(x, y + .95, z, 2, .23);
+      }
+    }
+  }
+  private drops(x: number, y: number, z: number, count: number) {
+    for (let i = 0; i < count; i++) {
+      const a = 2.4 * i, v = count > 6 ? 1.09 : .64;
+      this.vfx.parts.emit(0, x, y, z, Math.cos(a) * .47, v * (1.4 + Math.random()), Math.sin(a) * .47, .28, .014, COLD_C, .76, 0, 4.4, 1);
     }
   }
   /** 站在鏡頭與主角連線上的人淡出。櫃檯後兩人距離很近，依身前的實際距離判定。 */
@@ -185,7 +252,18 @@ export class Director {
   headOf(id: string): THREE.Vector3 | null { const h = id === 'player' ? this.hero : (this.npcs.get(id)?.h ?? this.foes.get(id)?.h); return h instanceof Human ? h.head(new THREE.Vector3()) : null; }
   project(p: THREE.Vector3): { x: number; y: number; on: boolean; d: number } { const c = this.gfx.camera, d = p.distanceTo(c.position), q = this.tmp.copy(p).project(c); return { x: (q.x * 0.5 + 0.5) * this.gfx.w, y: (-q.y * 0.5 + 0.5) * this.gfx.h, on: q.z < 1 && Math.abs(q.x) < 1.1 && Math.abs(q.y) < 1.1, d }; }
   /** 看得見的村民正弄出什麼聲響。 */
-  sounds(talking: string | null): Spot[] { const o: Spot[] = []; for (const [id, n] of this.npcs) { if (!n.seen || !n.pose || n.pose.moving || id === talking) continue; if (n.pose.act === 'hammer') o.push({ k: 'anvil', x: n.x, z: n.z }); else if (n.pose.act === 'carve') o.push({ k: 'chisel', x: n.x, z: n.z }); else if (n.pose.place.endsWith('rope_side')) o.push({ k: 'loom', x: n.x, z: n.z + 1.6 }); } return o; }
+  sounds(talking: string | null): Spot[] {
+    const o: Spot[] = [];
+    for (const [id, n] of this.npcs) {
+      if (!n.seen || !n.pose || id === talking || !n.h.body.root.visible) continue;
+      if (n.pose.waterTime !== undefined) {
+        o.push(...this.yoke!.sounds); continue;
+      }
+      const event = this.work.get(id);
+      if (event) o.push(event);
+    }
+    return o;
+  }
   npcAt(id: string) { const n = this.npcs.get(id); return n?.seen && n.h.body.root.visible ? n : null; }
   get heroAt() { return this.heroPos; }
   // ---------- 戰鬥事件 → 打擊感 ----------

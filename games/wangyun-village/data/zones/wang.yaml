@@ -10,9 +10,9 @@ spawns:
 places:
   exit: { pos: [0, 2.5] }
   mid: { pos: [0, 0.6] }
-  stove: { pos: [2.6, -1.7], face: 3.14 }
+  stove: { pos: [3.12, -1.87], face: 3.14 }
   bed_side: { pos: [-2.0, -1.2], face: -1.571 }
-  loom: { pos: [-1.9, 1.7], face: -1.571 }
+  loom: { pos: [-2.3, 1.6], face: -1.571, seat: true }
 links:
   - [exit, mid]
   - [mid, stove]
@@ -37,7 +37,7 @@ layout:
     - { k: hang_food, x: 0.7, y: 2.72, z: -3.6, v: 2 }
     - { k: dishes, x: 1.6, y: 0.65, z: 0.9, n: 2, v: 2, a: 1.57, s: 0.85 }
     - { k: canopy, x: -3.4, z: -2.1, c: '#6c8796' }
-    - { k: bowls, x: 3.4, y: 0.9, z: -3.1, n: 2 }
+    - { k: bowls, x: 1.92, y: 0.9, z: -2.53, n: 2 }
     - { k: quilts, x: -1.1, y: 1.88, z: -3.1, n: 2 }
     - { k: vase, x: -0.05, y: 1.88, z: -3.05, v: 1, s: 0.9 }
     - { k: cloth_rolls, x: -3.75, y: 0, z: 0.35, rot: 1.5708, n: 6 }

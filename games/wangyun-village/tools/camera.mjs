@@ -74,8 +74,8 @@ await S.ev(() => {
 const start = Object.fromEntries(Object.entries(await S.ev(() => window.__wy.game.data.zones)).map(([k, z]) => [k, Object.keys(z.spawns)[0]])), name = await S.ev(() => Object.fromEntries(Object.entries(window.__wy.game.data.zones).map(([k, z]) => [k, z.name])));
 const all = [], beside = []; await S.clock('11:30');
 for (const z of ZONES) {
-  await S.goto(z, start[z]); await page.waitForFunction(q => window.__wy.game.core.state.zone === q && window.__wy.game.mode === 'play', z); await S.step(6, 1 / 30, true); const list = edges ? [] : await S.ev(n => window.__wy.spots(n), N), got = [], side = [];
-  const look = (x, z, yaw, first) => S.ev(([x, z, yaw, first, silhouette]) => { const w = window.__wy, g = w.game, p = g.battle.player; g.battle.foes.length = 0; p.x = x; p.z = z; p.vx = p.vz = 0; g.battle.sync(); const r = w.dir.rig; r.yaw = yaw; r.pitch = 0.16; r.wantDist = 4.4; r.cut(); w.step(1 / 30, 12, first); /* 剛換位置要真的畫過一格，骨架才跟上 */ w.gfx.scene.updateMatrixWorld(true); return w.probe(silhouette); }, [x, z, yaw, first, edges]);
+  await S.goto(z, start[z]); await page.waitForFunction(q => window.__wy.game.core.state.zone === q && window.__wy.game.mode === 'play', z); await S.step(6, 1 / 30, true); const list = (edges || props) ? [] : await S.ev(n => window.__wy.spots(n), N), got = [], side = [];
+  const look = (x, z, yaw, first) => S.ev(([x, z, yaw, first, silhouette]) => { const w = window.__wy, g = w.game, p = g.battle.player; g.battle.foes.length = 0; p.x = x; p.z = z; p.vx = p.vz = 0; g.battle.sync(); const r = w.dir.rig; r.yaw = yaw; r.pitch = 0.16; r.wantDist = 4.4; r.cut(); w.step(1 / 30, 12, first); /* 剛換位置要真的畫過一格，骨架才跟上 */ w.gfx.scene.updateMatrixWorld(true); return w.probe(silhouette); }, [x, z, yaw, first, edges || props]);
   if (props) {
     for (const [kind,cx,cz,x,pz,yaw] of [
       ['well',3.6,-3.2,3.6,-1.18,Math.PI], ['stall',5.6,3.9,4.1,2.45,.8], ['cart',26.6,4.3,25,4.3,1.57]
@@ -84,7 +84,7 @@ for (const z of ZONES) {
         const q=await look(x,pz,yaw+turn,true);
         const a=await S.ev(p=>window.__wy.coverage(p),[kind,cx,cz]);
         console.log(kind,turn,'人形',q.see.toFixed(3),'道具',a.retained.toFixed(3),'原始像素',a.whole);
-        if(q.all<30 || q.see<.5 || a.whole<40 || a.retained<(turn===Math.PI?.99:.65)) process.exitCode=1;
+        if(q.all<30 || q.see<.5 || a.whole<40 || a.retained<(turn === Math.PI ? .99 : .65)) bad++;
       }
     }
     break;
@@ -143,7 +143,7 @@ for (const z of ZONES) {
   for (const q of [...got, ...side].filter(q => q.rot).slice(0, 6)) console.log(`   壞點：(${q.x}, ${q.z}) 偏航 ${q.yaw.toFixed(2)}，${q.rot} 個像素`);
   console.log(`   俯仰掃過整段：${sweep.map(([a, d]) => `${Math.round(a * 57.3)}°/${d}`).join('　')}`);
 }
-if (props) console.log("道具與人形雙重檢查",process.exitCode ? "失敗":"完成");
+if (props) console.log("道具與人形雙重檢查",bad ? "失敗":"完成");
 else if (edges) { console.log(`貼邊機位 ${all.length} 個，主角露出不到一半 ${bad} 處`); if (bad) process.exitCode = 1; }
 else console.log(`合計 ${all.length} 個機位：看不到主角 ${(all.filter(q => q.see < 0.2).length / all.length * 100).toFixed(1)}%，不到一半 ${(all.filter(q => q.see < 0.5).length / all.length * 100).toFixed(1)}%，白化開 ${(all.filter(q => q.waste > 0.1).length / all.length * 100).toFixed(1)}%\n沿牆走 ${beside.length} 個機位：看不到主角 ${(beside.filter(q => q.see < 0.2).length / Math.max(1, beside.length) * 100).toFixed(1)}%，白化開 ${(beside.filter(q => q.waste > 0.1).length / Math.max(1, beside.length) * 100).toFixed(1)}%\n壞點 ${[...all, ...beside].filter(q => q.rot).length} 處`);
-if (errors.length) { console.log('錯誤', errors); process.exitCode = 1; } await browser.close(); srv.stop(); if (av.includes('--strict') && bad) process.exitCode = 1;
+if (errors.length) { console.log('錯誤', errors); process.exitCode = 1; } await browser.close(); srv.stop(); if ((props || av.includes('--strict')) && bad) process.exitCode = 1;

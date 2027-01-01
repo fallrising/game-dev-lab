@@ -10,16 +10,25 @@ import { lin, patch, U } from './shared.ts';
 
 const V = () => new THREE.Vector3(), Qn = () => new THREE.Quaternion();
 const PALN = 16;
-export interface CharMat { log: { value: THREE.Vector4 }; mat: THREE.MeshStandardMaterial; pal: { value: Float32Array }; dis: { value: number }; hit: { value: THREE.Vector4 }; mist: { value: number }; dq: { value: THREE.Vector4 }; leg: { value: Float32Array }; legR: { value: Float32Array }; fwd: { value: THREE.Vector3 }; sit: { value: number }; robe: { value: number } }
+export interface CharMat { expression: { value: THREE.Vector4 }; log: { value: THREE.Vector4 }; mat: THREE.MeshStandardMaterial; pal: { value: Float32Array }; dis: { value: number }; hit: { value: THREE.Vector4 }; mist: { value: number }; dq: { value: THREE.Vector4 }; leg: { value: Float32Array }; legR: { value: Float32Array }; fwd: { value: THREE.Vector3 }; sit: { value: number }; robe: { value: number } }
 /** 量化座標還原：骨架靜止矩陣 × 反綁定矩陣就是頂點的還原矩陣。 */
 export function dequant(m: THREE.SkinnedMesh): THREE.Vector4 { const e = new THREE.Matrix4().multiplyMatrices(m.skeleton.bones[0]!.matrixWorld, m.skeleton.boneInverses[0]!).elements; return new THREE.Vector4(e[12], e[13], e[14], Math.hypot(e[0], e[1], e[2])); }
 /** 角色材質：調色盤＋種類碼；布有織紋、皮膚有透紅、頭髮有流向高光。 */
 export function charMaterial(atlas: THREE.Texture, colors: string[], id = ''): CharMat {
   const ink = brush(portrait(id));
+  const expression = { value: new THREE.Vector4(0, 0, 0, 0) };
   const log = { value: new THREE.Vector4(0, 0, 0, 0) };
   const pal = { value: new Float32Array(PALN * 3) }; colors.forEach((c, i) => pal.value.set(lin(c), i * 3)); const dis = { value: 0 }, hit = { value: new THREE.Vector4() }, mist = { value: 0 }, dq = { value: new THREE.Vector4(0, 0, 0, 1) }, leg = { value: new Float32Array(24) }, legR = { value: new Float32Array(6) }, fwd = { value: new THREE.Vector3(0, 0, 1) }, sit = { value: 0 }, robe = { value: 0 };
   const mat = patch(new THREE.MeshStandardMaterial({ roughness: 0.85, alphaToCoverage: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide }), {
-    key: 'char', uniforms: { uPortrait: { value: ink }, uLog: log, tAtlas: { value: atlas }, uPal: pal, uDis: dis, uHit: hit, uMistK: mist, uWet: U.uWet, uDq: dq, uLeg: leg, uLegR: legR, uFwd: fwd, uSit: sit, uRobe: robe }, vPars: `attribute vec4 color; varying vec4 vC; varying vec2 vU2; varying vec3 vR,vRn; uniform vec4 uDq; ${DRAPE_PARS}`, vSkin: DRAPE_MAIN, vPost: DRAPE_POST, vMain: 'vC=color; vU2=uv*2.-1.; vR=position*uDq.w+uDq.xyz; vRn=normal; transformed+=normal*0.;',
+    key: 'char', uniforms: { uExpression: expression, uPortrait: { value: ink }, uLog: log, tAtlas: { value: atlas }, uPal: pal, uDis: dis, uHit: hit, uMistK: mist, uWet: U.uWet, uDq: dq, uLeg: leg, uLegR: legR, uFwd: fwd, uSit: sit, uRobe: robe }, vPars: `uniform vec4 uExpression; attribute vec4 color; varying vec4 vC; varying vec2 vU2; varying vec3 vR,vRn; uniform vec4 uDq; ${DRAPE_PARS}`, vSkin: DRAPE_MAIN, vPost: DRAPE_POST, vMain: /* glsl */`
+    vC=color; vU2=uv*2.-1.; vR=position*uDq.w+uDq.xyz; vRn=normal;
+    if(color.b<.06 && vU2.x>=0.) {
+      vec2 p=fract(vU2*vec2(4.,2.))-.5;
+      float x=abs(p.x), corner=(1.-smoothstep(.02,.097,abs(x-.102)))*(1.-smoothstep(.018,.105,abs(p.y-.218)));
+      float lip=1.-smoothstep(.012,.09,abs(p.y-.22));
+      lip*=1.-smoothstep(.025,.123,x);
+      transformed+=vec3(-sign(p.x)*lip*uExpression.w,corner*uExpression.z,lip*uExpression.w*.8)/uDq.w;
+    }`,
     fPars: /* glsl */`uniform sampler2D tAtlas; uniform vec3 uPal[${PALN}]; uniform float uDis,uMistK,uWet; uniform vec4 uHit,uRim; varying vec4 vC; varying vec2 vU2; varying vec3 vR,vRn; float kd; vec4 aT; float hB; float cAo;
 ${PORTRAIT_INK}
 float weave(vec2 p){ vec2 q=p*1700.; float f=clamp(1.5-max(length(dFdx(q)),length(dFdy(q)))*1.9,0.,1.); float a=sin(q.x)*.5+.5,b=sin(q.y)*.5+.5; float c=step(.5,fract((floor(q.x/3.1416)+floor(q.y/3.1416))*.5)); return mix(.5,mix(a,b,c),f); }
@@ -32,14 +41,39 @@ float folds(vec3 p,int pal){ float s=abs(p.x),y=p.y,sd=sign(p.x)*3.7; vec2 r2=p.
   float ga=rg(vn(r2*4.6+vec2(y*2.2,y*1.6)))*smoothstep(1.20,1.0,y); vec2 ap=vec2(s-.17,y-1.22); float ar=rg(vn(vec2((ap.x*.75-ap.y*.65)*30.+sd,p.z*7.)))*exp(-dot(ap,ap)/.014)*smoothstep(.215,.175,s)*1.3; return mix(mix(skirt,max(ga*.8,ar),up),af,arm); }`,
     // 衣褶：以靜止姿勢的位置決定，袖子繞臂成圈、腰上收攏、裙身直垂、膝與腳踝堆褶
     fMap: /* glsl */`{ kd=floor(vC.b*255./16.+.01); int pi_=int(floor(vC.r*255./16.+.01)); vec3 base=uPal[clamp(pi_,0,${PALN - 1})]; cAo=vC.g; bool tx=vU2.x>=0.&&(kd<.5||kd==2.||kd==5.||kd==10.); aT=tx? (kd<.5? facialInk(vU2) : texture2D(tAtlas,vU2)) : vec4(0.); float al=1.; hB=0.; vec3 c=base; vec3 rn=abs(vRn); vec2 rp=rn.y>.75? vR.xz : rn.x>rn.z? vR.zy : vR.xy;
-  if(kd<.5){ c=mix(base,aT.rgb*(.55+.75*base/max(vec3(.708,.376,.224),.001)*.6),aT.a); c*=mix(vec3(.92,.80,.78),vec3(1.),smoothstep(.2,.9,cAo)); float mo=fbm3(vR.xy*34.+vR.z*19.),m2=vn(vR.xy*150.+vR.z*90.); c*=mix(vec3(.93,.86,.83),vec3(1.05,1.07,1.05),smoothstep(.28,.68,mo))*(.965+.07*m2); hB=vn(vR.xy*620.)*.16+m2*.22; }
+  if(kd<.5){ c=mix(base,aT.rgb*(.55+.75*base/max(vec3(.708,.376,.224),.001)*.6),aT.a); c*=mix(vec3(.92,.80,.78),vec3(1.),smoothstep(.2,.9,cAo)); float mo=fbm3(vR.xy*34.+vR.z*19.),m2=vn(vR.xy*150.+vR.z*90.); c*=mix(vec3(.93,.86,.83),vec3(1.05,1.07,1.05),smoothstep(.28,.68,mo))*(.978+.044*m2);
+    float closeSkin=1.-smoothstep(1.5,3.8,length(vViewPosition));
+    hB=vn(vR.xy*620.)*.07+m2*.12;
+    if(!tx){ // 肩頸衣領下留暗部，手背關節有微紅。
+      float hand=smoothstep(.36,.55,abs(vR.x));
+      c*=mix(vec3(.88,.78,.74),vec3(1.),smoothstep(.5,.97,cAo));
+      c*=mix(vec3(1.),vec3(1.04,.93,.87),hand*closeSkin);
+      if(hand>0. && vU2.x>-.98){
+        float digit=(vU2.x+1.)/.3, joint=abs(fract(digit+.5)-.5);
+        float crease=1.-smoothstep(.02,.12,joint);
+        float nail=(1.-smoothstep(.135,.265,abs(digit-2.66)))*smoothstep(.50,.84,vU2.y);
+        c*=1.-crease*.215*closeSkin;
+        c=mix(c,base*vec3(1.18,1.09,1.18),nail*closeSkin*.83);
+        hB+=nail*.75-crease*.18;
+      }
+    } }
   else if(kd==2.){ float s=aT.r; float nr=smoothstep(3.6,1.4,length(vViewPosition)), ig=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); al=clamp((aT.a-mix(.30,.42,nr))/max(fwidth(aT.a),mix(.02,.60,nr))+.5+(ig-.5)*.22*nr,0.,1.); /* 近看髮梢由密到疏，遠看收緊 */ c=base*mix(.40+1.6*s,.80+.45*s,smoothstep(.12,.45,dot(base,vec3(.33)))); }
-  else if(kd==10.){ c=base*(.50+1.3*aT.r); if(vC.a>.02){ float th=1.-vC.a, az=atan(vR.x,vR.z+.02); /* 頭皮與鬍根的邊緣：一根根由密到疏 */ float n=vn(vec2(az*190.+vn(vR.xy*60.)*2.,vR.y*46.+az*9.))*.55+vn(vec2(az*420.,vR.y*90.))*.45; al=clamp((th*1.45-n)/.62+.05,0.,1.); al=min(al,smoothstep(0.,.10,th)); } }
-  else if(kd==5.){ c=mix(base,aT.rgb,aT.a); /* 眼白留上瞼的柔影，虹膜下方透亮 */
-    vec2 eye=fract(vU2*vec2(8.,4.))-.5;
-    c*=mix(vec3(.42,.33,.31),vec3(1.18,1.10,1.),smoothstep(-.14,.09,eye.y));
+  else if(kd==10.){
+    // 額前髮流沿頭殼捲入髻，降低原圖 UV 接縫的直線反光。
+    float strand=atan(vR.x,vR.z+.01)+vR.y*.05;
+    float roots=vn(vec2(strand*158.+sin(strand*8.+vR.y*7.)*1.7,vR.y*9.));
+    float hairs=vn(vec2(strand*314.+roots,vR.y*26.));
+    float fine=(1.-smoothstep(.001,.011,fwidth(strand)))*(1.-smoothstep(1.8,3.8,length(vViewPosition)));
+    c=base*(.65+.14*aT.r+.58*roots+.16*(hairs-.5)*fine);
+    hB=roots*.09+hairs*.045*fine; if(vC.a>.02){ float th=1.-vC.a, az=atan(vR.x,vR.z+.02); /* 頭皮與鬍根的邊緣：一根根由密到疏 */ float n=vn(vec2(az*190.+vn(vR.xy*60.)*2.,vR.y*46.+az*9.))*.55+vn(vec2(az*420.,vR.y*90.))*.45; al=clamp((th*1.45-n)/.62+.05,0.,1.); al=min(al,smoothstep(0.,.14,th)); } }
+  else if(kd==5.){
+    float farEye=smoothstep(3.4,6.,length(vViewPosition));
+    c=mix(cornea(vU2),aT.rgb,farEye);
   }
-  else if(kd==1.||kd==7.){ float w=weave(rp),li=linen(rp); float fo=fbm3(rp*vec2(13.,3.4)+vR.z*2.),fo2=vn(rp*vec2(34.,8.)+vR.z*5.); float F=folds(vR,pi_); hB=w*.8+li*.45+fo*9.+fo2*3.+F*9.; float fd=fbm3(rp*vec2(5.,2.)+3.); c=base*(.78+.30*fd)*(.93+.12*w)*(.925+.15*li)*(.92+.16*fo)*mix(.80,1.07,smoothstep(.0,.55,F)); c=mix(c,c*vec3(.70,.64,.56),smoothstep(.55,.0,vR.y)*.45*fbm3(rp*9.)); if(kd==7.) c*=1.06; }
+  else if(kd==1.||kd==7.){ float w=weave(rp),li=linen(rp); float fo=fbm3(rp*vec2(13.,3.4)+vR.z*2.),fo2=vn(rp*vec2(34.,8.)+vR.z*5.); float F=folds(vR,pi_); float seam=smoothstep(.68,.98,F), cuff=smoothstep(.28,.5,abs(vR.x));
+    float drape=.5+.5*sin(72.*vR.x+9.*fo+vR.y*6.);
+    float under=1.-smoothstep(.03,.14,abs(vR.y-1.2));
+    hB=w*.7+li*.54+fo*7.+fo2*3.+F*8.+seam*1.5+cuff*li*.17+under*drape*2.1; float fd=fbm3(rp*vec2(5.,2.)+3.); c=base*(.78+.30*fd)*(.93+.12*w)*(.925+.15*li)*(.92+.16*fo)*mix(.80,1.07,smoothstep(.0,.55,F)); c=mix(c,c*vec3(.70,.64,.56),smoothstep(.55,.0,vR.y)*.45*fbm3(rp*9.)); c*=.98+.09*seam+.05*under*(drape-.5); if(kd==7.) c*=1.06; }
   else if(kd==3.){ float g=vn(rp*220.)*.6+vn(rp*90.)*.4; hB=g*2.2; c=base*(.72+.5*vn(rp*14.)); }
   else if(kd==4.){ c=base*(.8+.4*vn(rp*60.)); hB=vn(rp*90.)*.6; }
   else if(kd==8.){ float s=abs(fract(rp.x*70.+rp.y*22.)-.5)*2.; float t=abs(fract(rp.y*70.-rp.x*22.)-.5)*2.; hB=max(s,t)*3.; c=base*(.55+.6*max(s,t))*(.85+.3*vn(rp*20.)); }
@@ -54,7 +88,7 @@ float folds(vec3 p,int pal){ float s=abs(p.x),y=p.y,sd=sign(p.x)*3.7; vec2 r2=p.
     fNormal: /* glsl */`if(!gl_FrontFacing&&dot(normal,vViewPosition)<0.) normal=-normal;
  { vec3 v_=normalize(vViewPosition); float nv=dot(normal,v_); if(nv<.10) normal=normalize(normal+v_*(.10-nv)); }
  { vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition); vec3 r1=cross(sy,normal),r2=cross(normal,sx); float dt=dot(sx,r1); vec3 an=abs(vRn); float pid=kd*4.+(an.y>.75? 0. : an.x>an.z? 1. : 2.); float cut=fwidth(pid)>.01? 0. : 1.; float k=(kd==9.||kd==8.)? .0011 : (kd==1.||kd==7.)? .00075 : .0005; vec3 g=sign(dt)*(dFdx(hB)*r1+dFdy(hB)*r2)*k*cut; vec3 n_=abs(dt)*normal-g*smoothstep(9.,2.,length(vViewPosition)); float l_=dot(n_,n_); if(l_>1e-24&&l_<1e24) normal=n_*inversesqrt(l_); }`,
-    fAO: /* glsl */`{ if(kd==5.){ vec3 en=normalize(normal); float g1=smoothstep(.9925,.9965,dot(en,normalize(vec3(-.16,.12,.98)))), g2=smoothstep(.988,.999,dot(en,normalize(vec3(.15,-.12,.98))))*.10; totalEmissiveRadiance+=vec3((g1*.85+g2)*min(1.,.25+1.6*dot(reflectedLight.indirectDiffuse+reflectedLight.directDiffuse,vec3(1.)))); } /* 眼神光 */
+    fAO: /* glsl */`{ if(kd==5.){ vec3 en=normalize(normal); float g1=smoothstep(.993,.998,dot(en,normalize(vec3(-.16,.12,.98)))); totalEmissiveRadiance+=vec3(g1*.10); } /* 眼神光 */
   float a_=mix(1.,cAo,.85); float lh=kd==2.||kd==10.? smoothstep(.12,.45,dot(diffuseColor.rgb,vec3(.33))) : 0.; a_=mix(a_,max(a_,.72),lh); reflectedLight.indirectDiffuse*=1.+.75*lh; /* 白髮透光：光在髮絲間散開，背光處不會變成黑灰 */ reflectedLight.indirectDiffuse*=a_; reflectedLight.indirectSpecular*=a_*a_; reflectedLight.directDiffuse*=mix(.62,1.,a_);
   vec3 vd=normalize(vViewPosition); float ndv=clamp(dot(normal,vd),0.,1.), rim=pow(1.-ndv,3.5); vec3 up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz; float sky=clamp(dot(normal,up)*.5+.6,0.,1.);
   if(kd<.5){ vec3 sl=(viewMatrix*vec4(uSunDir,0.)).xyz; float nl=dot(normal,sl); reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(.55,.13,.06)*reflectedLight.indirectDiffuse*.9; reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.10,.035,.02)*(.5+.5*smoothstep(-.3,.3,nl))*(1.-smoothstep(.0,.5,nl))*uFogSun; }
@@ -62,7 +96,7 @@ float folds(vec3 p,int pal){ float s=abs(p.x),y=p.y,sd=sign(p.x)*3.7; vec2 r2=p.
     fEmis: `totalEmissiveRadiance=uHit.rgb*uHit.a*(.35+.65*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.)); if(uDis>0.){ float n=fbm3(vW.xy*vec2(4.6,3.2)+vW.zz*4.)*.98+.01; totalEmissiveRadiance+=vec3(.42,.70,.74)*pow(smoothstep(uDis+.045,uDis,n),2.)*.7; }`,
     fEnd: /* 直射日光下膚色與白衣會糊成一片：亮部收肩，留住五官與衣褶 */ 'float lm=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)), kn=kd<.5? .42 : .55; if(lm>kn&&kd!=5.&&kd!=4.) outgoingLight*=(kn+(lm-kn)/(1.+(lm-kn)*1.8))/lm; if(uMistK>0.){ float lo=smoothstep(.75,.0,vR.y)*uMistK; outgoingLight=mix(outgoingLight,uFogCol*.9,lo*.5); diffuseColor.a*=mix(1.,smoothstep(.0,.6,vR.y+vn(vW.xy*6.+uTime)*.5),uMistK); }',
   });
-  return { mat, log, pal, dis, hit, mist, dq, leg, legR, fwd, sit, robe };
+  return { mat, expression, log, pal, dis, hit, mist, dq, leg, legR, fwd, sit, robe };
 }
 /** 影子也要套布料遮罩：髮片與溶解。 */
 interface Chain { b: THREE.Bone[]; lq: THREE.Quaternion[]; lp: THREE.Vector3[]; len: number[]; x: THREE.Vector3[]; o: THREE.Vector3[]; parent: THREE.Object3D; p0: THREE.Vector3 }
@@ -160,17 +194,49 @@ export class Body {
   private leg(s: 'l' | 'r', tgt: THREE.Vector3) { this.limb('thigh_' + s, 'calf_' + s, 'foot_' + s, tgt); }
   /** 雙手要握住的世界座標（掃帚柄）。 */
   reach: { l: THREE.Vector3; r: THREE.Vector3 } | null = null;
-  private limb(n1: string, n2: string, n3: string, tgt: THREE.Vector3) {
-    const th = this.by.get(n1)!, ca = this.by.get(n2)!, ft = this.by.get(n3)!; if (!th) return; const fq = ft.getWorldQuaternion(Qn()), A = V().setFromMatrixPosition(th.matrixWorld), B = V().setFromMatrixPosition(ca.matrixWorld), C = V().setFromMatrixPosition(ft.matrixWorld), l1 = A.distanceTo(B), l2 = B.distanceTo(C), d = Math.min(l1 + l2 - 0.003, Math.max(0.12, A.distanceTo(tgt))), dir = tgt.clone().sub(A).normalize(), pole = B.clone().sub(A); pole.addScaledVector(dir, -pole.dot(dir)); if (pole.lengthSq() < 1e-6) pole.set(0, 0, 1).applyQuaternion(this.root.quaternion); pole.normalize(); const c = Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))), K = A.clone().addScaledVector(dir, c * l1).addScaledVector(pole, Math.sqrt(1 - c * c) * l1), E = A.clone().addScaledVector(dir, d);
+  /** 先指定握孔與手腕的方向，再解肩、肘，避免掌心落在原本的腕關節上。 */
+  grip(side: 'l' | 'r', wrist: THREE.Matrix4) {
+    const hand = this.by.get('hand_' + side)!;
+    const pole = new THREE.Vector3(side === 'r' ? -.55 : .55, -1, -.55).applyQuaternion(this.root.quaternion);
+    this.limb('upperarm_' + side, 'lowerarm_' + side, 'hand_' + side, V().setFromMatrixPosition(wrist), pole);
+    hand.quaternion.copy(hand.parent!.getWorldQuaternion(Qn()).invert()).multiply(Qn().setFromRotationMatrix(wrist));
+    hand.updateMatrixWorld(true);
+  }
+  private limb(n1: string, n2: string, n3: string, tgt: THREE.Vector3, elbow?: THREE.Vector3) {
+    const th = this.by.get(n1)!, ca = this.by.get(n2)!, ft = this.by.get(n3)!; if (!th) return; const fq = ft.getWorldQuaternion(Qn()), A = V().setFromMatrixPosition(th.matrixWorld), B = V().setFromMatrixPosition(ca.matrixWorld), C = V().setFromMatrixPosition(ft.matrixWorld), l1 = A.distanceTo(B), l2 = B.distanceTo(C), d = Math.min(l1 + l2 - 0.003, Math.max(0.12, A.distanceTo(tgt))), dir = tgt.clone().sub(A).normalize(), pole = elbow ?? B.clone().sub(A); pole.addScaledVector(dir, -pole.dot(dir)); if (pole.lengthSq() < 1e-6) pole.set(0, 0, 1).applyQuaternion(this.root.quaternion); pole.normalize(); const c = Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))), K = A.clone().addScaledVector(dir, c * l1).addScaledVector(pole, Math.sqrt(1 - c * c) * l1), E = A.clone().addScaledVector(dir, d);
     tq.setFromUnitVectors(tv.copy(B).sub(A).normalize(), tv2.copy(K).sub(A).normalize()); this.rotW(th, tq); th.updateMatrixWorld(true); const B2 = V().setFromMatrixPosition(ca.matrixWorld), C2 = V().setFromMatrixPosition(ft.matrixWorld); tq.setFromUnitVectors(tv.copy(C2).sub(B2).normalize(), tv2.copy(E).sub(B2).normalize()); this.rotW(ca, tq); ca.updateMatrixWorld(true); ca.getWorldQuaternion(tq2); ft.quaternion.copy(tq2.invert().multiply(fq)); ft.updateMatrixWorld(true);
   }
   private gaze(dt: number, T: number) {
     const hd = this.by.get('head'); if (!hd) return; const h = V().setFromMatrixPosition(hd.matrixWorld); let ty = 0, tp = 0, on = 0; if (this.look) { const d = this.look.clone().sub(h).applyQuaternion(tq.copy(this.root.quaternion).invert()), y = Math.atan2(d.x, d.z), p = Math.atan2(d.y, Math.hypot(d.x, d.z)); if (Math.abs(y) < 1.9) { ty = Math.max(-1.0, Math.min(1.0, y)); tp = Math.max(-0.5, Math.min(0.5, p)); on = 1; } }
     this.lookK += (on - this.lookK) * Math.min(1, dt * 5); const sac = Math.sin(T * 0.37) * 0.5 + Math.sin(T * 0.83 + 2) * 0.5, iy = (1 - this.lookK) * sac * 0.12; this.yaw += (ty - this.yaw) * Math.min(1, dt * 6); this.pitch += (tp - this.pitch) * Math.min(1, dt * 6); const up = V().set(0, 1, 0), r = V().set(1, 0, 0).applyQuaternion(this.root.quaternion), nod = this.talk * (Math.sin(T * 5.1) * 0.028 + Math.sin(T * 2.3) * 0.02);
     for (const [n, k] of [['neck_01', 0.38], ['head', 0.42]] as const) { const o = this.by.get(n); if (!o) continue; tq.setFromAxisAngle(up, (this.yaw + iy) * k); tq3.setFromAxisAngle(r, -this.pitch * k + nod * k); this.rotW(o, tq.multiply(tq3)); o.updateMatrixWorld(true); }
-    const ex = (this.yaw * 0.28 + iy * 0.5 + (Math.sin(T * 1.9) > 0.93 ? 0.10 : 0)), ey = -this.pitch * 0.25; for (const n of ['eye_l', 'eye_r']) { const o = this.by.get(n); if (o && this.rest[n]) o.quaternion.copy(this.rest[n]!).multiply(tq.setFromEuler(new THREE.Euler(ey, ex, 0))); }
-    this.blinkT -= dt; if (this.blinkT < -0.16) this.blinkT = 1.6 + Math.random() * 3.6; const bl = this.eyesShut ? 1 : this.blinkT < 0 ? Math.sin(Math.min(1, -this.blinkT / 0.16) * Math.PI) : 0; for (const n of ['lid_l', 'lid_r']) { const o = this.by.get(n); if (o && this.rest[n]) o.quaternion.copy(this.rest[n]!).multiply(tq.setFromEuler(new THREE.Euler(bl * 0.76, 0, 0))); }
-    const j = this.by.get('jaw'); if (j && this.rest.jaw) j.quaternion.copy(this.rest.jaw).multiply(tq.setFromEuler(new THREE.Euler(this.talk * Math.max(0, Math.sin(T * 11) * 0.5 + Math.sin(T * 17.3) * 0.35 + 0.1) * 0.13, 0, 0)));
+    // 視線先於頭部到達。小移視有加減速，不再以布林閾值直接跳六度。
+    const glance = THREE.MathUtils.smoothstep(Math.sin(T * 1.9), .79, .99);
+    const ex = .22 * this.yaw + .21 * (ty - this.yaw) + iy * .5 + glance * .055 * Math.sin(T * .69);
+    const ey = -.22 * this.pitch - .18 * (tp - this.pitch) + glance * .018;
+    for (const n of ['eye_l', 'eye_r']) {
+      const eye = this.by.get(n);
+      const converge = this.lookK * (n === 'eye_l' ? -.014 : .014);
+      if (eye && this.rest[n]) eye.quaternion.copy(this.rest[n]!).multiply(tq.setFromEuler(new THREE.Euler(ey, ex + converge, 0)));
+    }
+    this.blinkT -= dt;
+    if (this.blinkT < -.21) this.blinkT = 1.9 + Math.random() * 3.4;
+    // 約 70ms 閉、20ms 停、120ms 開。向下看時上眼瞼也跟著落下。
+    const blink = this.eyesShut ? 1 : THREE.MathUtils.smoothstep(-this.blinkT, 0, .07) *
+      (1 - THREE.MathUtils.smoothstep(-this.blinkT, .09, .21));
+    const syllable = Math.max(0, Math.sin(T * 16.1) * .48 + Math.sin(T * 24.3 + 1.1) * .35 + .29);
+    const phrase = THREE.MathUtils.smoothstep(Math.sin(T * 3.2 + Math.sin(T * .8)), -.98, -.56);
+    const speaking = this.talk * phrase, open = speaking * syllable;
+    const emphasis = Math.sin(T * 3.8) * speaking;
+    this.cm.expression.value.set(.009 * emphasis + .002 * sac, blink,
+      .0017 * emphasis + .0008 * sac, .0018 * Math.sin(T * 11.) * open);
+    for (const n of ['lid_l', 'lid_r']) {
+      const lid = this.by.get(n);
+      const amount = blink * .755 + (1 - blink) * (.45 * ey - emphasis * .025);
+      if (lid && this.rest[n]) lid.quaternion.copy(this.rest[n]!).multiply(tq.setFromEuler(new THREE.Euler(amount, 0, 0)));
+    }
+    const jaw = this.by.get('jaw');
+    if (jaw && this.rest.jaw) jaw.quaternion.copy(this.rest.jaw).multiply(tq.setFromEuler(new THREE.Euler(open * .125, 0, 0)));
   }
   private each(f: (c: Chain, tail: boolean) => void) { for (const c of this.chains) f(c, false); if (this.tail) f(this.tail, true); }
   private restCloth() { this.each(c => c.b.forEach((b, i) => b.quaternion.copy(c.lq[i]!))); this.inited = false; }

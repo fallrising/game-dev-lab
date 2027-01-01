@@ -21,7 +21,7 @@ export function workSound(id: string, act: string, place: string, h: Pick<Human,
     case 'haul': return wave(1.6 * 1.7, .25) ? 'rope' : null;
     case 'wash': return wave(1.6 * 1.8, .75) ? 'wash' : null;
     case 'pick': return wave(1.6 * 1.2, .25) || wave(1.6 * 1.2, .25 - 2.4 / (2 * Math.PI)) ? 'pick' : null;
-    case 'sort':
+    case 'loom': case 'sort':
       if (place.endsWith('herb_rack')) return wave(1.6 * 1.2, .25) ? 'pick' : null;
       return wave(1.6 * 1.3 * 2, .5) ? 'loom' : null;
     case 'sell': return wave(1.6 * 1.3, .75) ? 'sort' : null;

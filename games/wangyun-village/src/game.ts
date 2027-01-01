@@ -47,8 +47,8 @@ export class Game {
   /** 擺好這一頁：機位、天氣、道具、人物。 */
   async scene(q: Ending['pages'][number]) { this.shot(q.scene); this.dir.clear = !!q.clear; this.dir.peaks = q.scene === 'mountains' ? 2.7 : 0; this.dir.view!.breakSword(!!q.broken); this.dir.view!.stage(q.props ?? null); await this.dir.tableau(q.cast ?? null); this.dir.rig.shot!.keep = keepers(q); }
   shot(k: string) { const s = SHOTS[k]!; this.battle = null; this.dir.enter(s.zone); this.dir.showHero = false; this.dir.hourOverride = s.hour; const r = this.dir.rig; r.mode = 'shot'; r.shot = { ...poseOf(s), ...(s.tall && { tall: poseOf(s.tall) }), dur: 16, t: 0 }; r.cut(); this.audio.scene(k === 'arena' ? 'boss_calm' : k === 'trail' ? 'trail' : s.zone === 'mason' ? 'mason' : 'village', this.data.zones[s.zone]!.ambience, this.data.zones[s.zone]!.kind); }
-  async title() { this.mode = 'title'; this.input.active = false; this.input.release(); this.ui.hud(false); this.ui.closeAll(); this.shot('title'); this.dir.rig.shot!.dur = 60; this.audio.scene('title', 'village', 'village'); this.ui.title(true); await this.ui.fade(0, 1200); }
-  finish(id: string) { this.ending = id; this.play(id, () => this.play('common', () => { this.shot('title'); this.dir.rig.shot!.dur = 90; void this.ui.credits(this.data.endings[id]!.name).then(() => this.title()); })); }
+  async title() { this.audio.ending(null); this.mode = 'title'; this.input.active = false; this.input.release(); this.ui.hud(false); this.ui.closeAll(); this.shot('title'); this.dir.rig.shot!.dur = 60; this.audio.scene('title', 'village', 'village'); this.ui.title(true); await this.ui.fade(0, 1200); }
+  finish(id: string) { this.audio.ending(id); this.ending = id; this.play(id, () => this.play('common', () => { this.shot('title'); this.dir.rig.shot!.dur = 90; void this.ui.credits(this.data.endings[id]!.name).then(() => this.title()); })); }
   // ---------- 每幀 ----------
   frame(now: number) { const dt = Math.min(0.1, Math.max(0.001, (now - this.last) / 1000)); this.last = now; this.tick(dt); }
   tick(dt: number) {
@@ -56,7 +56,10 @@ export class Game {
     if (this.input.device === 'pad' && acts.length) this.audio.unlock();
     if (this.mode === 'play') { this.dir.rig.orbit(look[0], look[1]); if (look[2]) this.dir.rig.zoom(look[2]); this.stepPlay(dt, acts); } else if (this.ui.credOn) this.ui.nav(acts); else if (this.mode === 'talk') this.stepTalk(acts); else if (this.mode === 'pages') { if (acts.some(a => ADV.has(a))) void this.nextPage(); } else if (this.mode === 'menu' || this.mode === 'title' || this.mode === 'dead') this.ui.nav(acts);
     this.walkUp(dt); this.flush(); const b = this.battle, talkLine = this.runner?.view(); const heroTalk = this.mode === 'talk' && talkLine?.speaker === '沈雲歸';
-    this.dir.gfx.flash *= this.opt.flash; this.dir.frame(this.core, { dt, alpha: this.acc * HZ, clock: this.now, battle: b, lock: this.lock, talking: this.talkNpc, back: this.back, heroTalk, heroWalk: !!this.stride, auto: this.opt.autoCam && this.input.device !== 'keys', paused: this.mode !== 'play' && this.mode !== 'dead' });
+    const voiced = this.mode === 'talk' && this.audio.isSpeaking;
+    this.mouthTime = voiced ? 0 : Math.max(0, this.mouthTime - dt);
+    const speaking = this.mode === 'talk' && !talkLine?.aside && (voiced || this.mouthTime > 0);
+    this.dir.gfx.flash *= this.opt.flash; this.dir.frame(this.core, { dt, alpha: this.acc * HZ, clock: this.now, battle: b, lock: this.lock, talking: this.talkNpc, back: this.back, heroTalk, speaking, blockElbow: this.talkNpc === 'zaopo' && !!talkLine?.text.includes('火鉗往前'), heroWalk: !!this.stride, auto: this.opt.autoCam && this.input.device !== 'keys', paused: this.mode !== 'play' && this.mode !== 'dead' });
     this.audio.update(dt, { hour: this.dir.hourOverride ?? timeOfDay(this.now) / 60, rain: this.dir.rain, combat: !!b?.inCombat, boss: !!b?.foes.some(f => f.def?.boss && f.alert && f.state !== 'dead'), indoor: this.dir.view?.indoor ?? this.zone.kind === 'interior', wind: 1, pos: this.dir.heroAt, yaw: this.dir.rig.moveYaw, spots: this.dir.view ? this.dir.sounds(this.talkNpc) : [] }); this.ui.update(dt, this); this.watch(dt);
   }
   private stepPlay(dt: number, acts: Act[]) {
@@ -98,7 +101,12 @@ export class Game {
   /** 對話中主角走到定位；戰鬥模擬停著，由這裡推。 */
   private walkUp(dt: number) { const s = this.stride, b = this.battle; if (!s || !b) return; const p = b.player, dx = s.x - p.x, dz = s.z - p.z, d = Math.hypot(dx, dz), v = 2.4; if (d <= v * dt || this.mode !== 'talk') { p.x = s.x; p.z = s.z; p.vx = p.vz = 0; this.stride = null; } else { p.vx = dx / d * v; p.vz = dz / d * v; p.x += p.vx * dt; p.z += p.vz * dt; } this.dir.capture(b); }
   /** 對話的人還背對著（節點標了 back 的開頭旁白）；開口之後就一直面對著。 */ private back = false;
-  private showLine() { const r = this.runner!, v = r.view(); if (!v) { this.endTalk(); return; } if (!v.aside) this.back = false; const who = v.speaker === '—' ? null : (v.speaker ?? (r.npc ? this.data.npcs[r.npc]!.name : null)); if (this.dir.rig.talk) this.dir.rig.talk.speaker = who === '沈雲歸' ? 'a' : 'b'; this.lineT = performance.now(); this.ui.say(who, v.text, v.options, v.last && !v.options.length, (i: number) => this.choose(i), () => this.advance()); this.audio.voice(who ? r.npc : null, v.text);
+  // 配音尚未載入、關閉或無聲時按字數估計動口時間。語音開始後跟隨播畢，字幕仍等玩家翻頁。
+  private mouthTime = 0;
+  private showLine() { const r = this.runner!, v = r.view(); if (!v) { this.endTalk(); return; } if (!v.aside) this.back = false; const who = v.speaker === '—' ? null : (v.speaker ?? (r.npc ? this.data.npcs[r.npc]!.name : null)); if (this.dir.rig.talk) this.dir.rig.talk.speaker = who === '沈雲歸' ? 'a' : 'b'; this.lineT = performance.now();
+    // aside 只表示背對玩家的旁白，面對玩家的整句括號動作也不動口。
+    this.mouthTime = who && !v.aside && !/^（[^）]*）$/.test(v.text) ? v.text.replace(/[，。？！、…\s]/g, '').length * .22 : 0;
+    this.ui.say(who, v.text, v.options, v.last && !v.options.length, (i: number) => this.choose(i), () => this.advance()); this.audio.voice(who ? r.npc : null, v.text);
     if (v.cue) this.audio.dialogue(v.cue);
    }
   private stepTalk(acts: Act[]) { for (const a of acts) { if (this.mode !== 'talk') return; if (a === 'up' || a === 'down') { this.ui.pick(a === 'up' ? -1 : 1); this.audio.ui('tick'); } else if (a === 'left' || a === 'right') this.ui.across(a === 'left' ? -1 : 1); else if (/^skill[1-4]$/.test(a)) this.ui.choose(Number(a[5]) - 1); else if (a === 'interact' || a === 'dodge' || a === 'light') this.ui.confirm(); } }

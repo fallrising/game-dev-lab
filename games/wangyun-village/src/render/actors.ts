@@ -8,6 +8,8 @@ import { url } from './assets.ts';
 import { Body, dequant, type GroundFn } from './body.ts';
 import { CHISEL_TIP, heldGeo, heldMaterial, sheathGeo, SWORDS } from './held.ts';
 import { lin, patch, U } from './shared.ts';
+import { Workshop, TASK } from './chores.ts';
+import { WaterYoke, waterLean } from './water.ts';
 import COLORS from './colors.json';
 
 /** 一招的動作剪接（都是占原片段的比例）：a 起、p 蓄勢頂點、h 兵刃掃到對手胸口的那一格、e 揮完、z 收尾；rec 為收招另接的片段。
@@ -32,20 +34,11 @@ export const STYLES: Record<string, Partial<Style>> = {
 };
 /** 生活動作：片段、手上拿什麼、是否坐著。 */
 export const ACTS: Record<string, { c: string; held?: string; hand?: 'l' | 'r' | 'two'; seat?: boolean; rate?: number; drawn?: boolean }> = {
-  idle: { c: '' }, stand: { c: 'idle-a', drawn: true }, talk: { c: 'idle-talking' }, sit: { c: 'sitting-idle', seat: true }, rest: { c: 'sit-ground-idle' }, calm: { c: 'idle-subtle' }, read: { c: 'sitting-writing', held: 'book', hand: 'l', seat: true }, sweep: { c: 'polearm-idle', held: 'broom', hand: 'two' }, sort: { c: 'idle-a' }, wipe: { c: 'idle-a' }, pound: { c: 'idle-a' }, bellows: { c: 'idle-a' }, haul: { c: 'idle-a' }, pick: { c: 'idle-a' }, hammer: { c: 'hammering', held: 'hammer', hand: 'r' }, guard: { c: 'idle-sword' }, kneel: { c: 'pray' }, bow: { c: 'kneel' }, crouch: { c: 'fixing-kneeling' }, carve: { c: 'sitting-idle', held: 'chisel', hand: 'r', seat: true }, stir: { c: 'idle-a', held: 'ladle', hand: 'r' }, plant: { c: 'farm-plantseed', held: 'hoe', hand: 'two' }, carry: { c: 'walk-carry' }, lantern: { c: 'idle-lantern' },
+  idle: { c: '' }, stand: { c: 'idle-a', drawn: true }, talk: { c: 'idle-talking' }, sit: { c: 'sitting-idle', seat: true }, rest: { c: 'sit-ground-idle' }, calm: { c: 'idle-subtle' }, study: { c: 'idle-a' }, read: { c: 'sitting-writing', seat: true }, wash: { c: 'fixing-kneeling' }, sell: { c: 'idle-a' }, tongs: { c: 'idle-a' }, chess: { c: 'sitting-idle', seat: true }, sweep: { c: 'idle-a' }, loom: { c: 'sitting-idle', seat: true }, sort: { c: 'idle-a' }, wipe: { c: 'idle-a' }, pound: { c: 'idle-a' }, bellows: { c: 'idle-a' }, haul: { c: 'idle-a' }, pick: { c: 'idle-a' }, hammer: { c: 'hammering', held: 'hammer', hand: 'r' }, guard: { c: 'idle-sword' }, kneel: { c: 'pray' }, bow: { c: 'kneel' }, crouch: { c: 'fixing-kneeling' }, carve: { c: 'sitting-idle', held: 'chisel', hand: 'r', seat: true }, stir: { c: 'idle-a' }, plant: { c: 'idle-a' }, carry: { c: 'walk-carry' }, lantern: { c: 'idle-lantern' },
 };
 /** 資料裡的「幹活」依地點分成不同的手上動作。 */
-const CHORE: Record<string, string> = { mortar: 'pound', forge: 'bellows', forge_side: 'bellows', well_side: 'haul', hearth_side: 'stir', rope_side: 'haul', tea2: 'pick', tea3: 'pick', wash: 'crouch' };
+const CHORE: Record<string, string> = { mortar: 'pound', forge: 'bellows', forge_side: 'bellows', well_side: 'haul', hearth_side: 'stir', rope_side: 'haul', tea2: 'pick', tea3: 'plant', wash: 'wash', stove: 'stir', loom: 'loom' };
 export const actAt = (act: string, place: string): string => (act === 'work' ? CHORE[place.split(/\.|__/).pop()!] ?? 'sort' : act);
-/** 手上的活：左右手相對身體的位置（右、上、前），依時間變化。 */
-const WORK: Record<string, (w: number) => [[number, number, number], [number, number, number], number]> = {
-  sort: w => [[0.17 + 0.07 * Math.cos(w * 1.3), 0.99 + 0.035 * Math.sin(w * 2.6), 0.42 + 0.06 * Math.sin(w * 1.3)], [-0.16 + 0.06 * Math.cos(w * 1.1 + 2), 0.99 + 0.03 * Math.sin(w * 2.2 + 1), 0.41 + 0.05 * Math.sin(w * 1.1 + 2)], 0.12 * Math.sin(w * 0.55)],
-  wipe: w => [[0.14 + 0.15 * Math.cos(w * 1.9), 0.835, 0.50 + 0.09 * Math.sin(w * 1.9)], [-0.24, 0.84, 0.36], 0.05 * Math.cos(w * 1.9)],
-  pound: w => { const y = 0.17 * Math.abs(Math.sin(w * 1.6)) ** 0.7; return [[0.035, 1.02 + y, 0.38], [-0.035, 0.91 + y, 0.38], 0.03 * Math.sin(w * 1.6)]; },
-  bellows: w => { const f = 0.17 * Math.sin(w * 1.5); return [[0.13, 0.98, 0.42 + f], [-0.03, 1.0, 0.42 + f], 0.12 * Math.sin(w * 1.5)]; },
-  haul: w => { const a = 0.20 * Math.sin(w * 1.7), b = 0.05 * Math.cos(w * 1.7); return [[0.05, 1.10 + a, 0.40 - b], [-0.05, 1.10 - a, 0.40 + b], 0.10 * Math.sin(w * 1.7)]; },
-  pick: w => { const a = Math.sin(w * 1.2), b = Math.sin(w * 1.2 + 2.4); return [[0.20 + 0.05 * b, 0.80 + 0.12 * Math.max(0, -a), 0.46 + 0.08 * a], [-0.18 + 0.05 * a, 0.82 + 0.10 * Math.max(0, -b), 0.44 + 0.08 * b], 0.14 * Math.sin(w * 0.6)]; },
-};
 const tq = new THREE.Quaternion(), tv = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 export interface CharLib { human: AnimLib; beast: AnimLib; bird: AnimLib; atlas: THREE.Texture; get(id: string): Promise<GLTF>; have(id: string): GLTF | undefined; held: THREE.MeshStandardMaterial }
 export async function loadChars(a: Assets, ids: string[]): Promise<CharLib> {
@@ -145,8 +138,35 @@ export class Human {
     else { this.go('free', 0.16); const idle = this.armed > 0.5 && this.wantArmed ? this.st.armed! : this.st.idle; const g = this.gait.write(this.body, L, d, dt, idle, this.st.walk, this.st.run, this.time); if (this.armed > 0.5 && this.wantArmed && g.mv > 0) L.sample(this.st.armed!, this.time, P, 0.55 * g.mv * (1 - g.run01 * 0.7), true, UPPER!); twistLegs(this.body, L, this.gait.twist); if (this.swap > 0 && this.sword) L.sample('weapon-draw', (0.18 + this.swap * 1.4) * 1.0, P, Math.min(1, this.swap * 9), false, UPPER!); }
     if (a.state !== 'dead') this.body.eyesShut = false; this.body.footIK = ik; this.body.plant = a.state === 'dodge' ? 0.92 : a.state === 'attack' && a.move?.anim !== 'leap' ? 0.85 : 0; this.body.turn = a.state === 'free'; this.body.apply(dt * (f || 0.05), ground); this.track();
   }
+  // 手離開扁擔時，手指改攏繩頭。腳步仍走原本的速度混合和落地 IK。
+  private station?: Workshop;
+  elbow: THREE.Vector3 | null = null;
+  private glance = 0;
+  carry(d: Drive, t: number, dt: number, ground: GroundFn, yoke: WaterYoke, look = 0) {
+    const b = this.body;
+    this.place(d);
+    this.station?.clear();
+    this.go('well', .2);
+    this.time += dt;
+    b.talk += ((this.talking ? 1 : 0) - b.talk) * Math.min(1, dt * 6);
+    this.glance += (THREE.MathUtils.clamp(look, -1.12, 1.12) - this.glance) * (1 - Math.exp(-8 * dt));
+    b.leanF = waterLean(t) * (1 - .7 * Math.abs(this.glance));
+    b.cm.sit.value = b.plant = 0;
+    b.turn = false; b.footIK = true; b.reach = null;
+    this.gait.write(b, this.lib, d, dt, this.st.idle, this.st.walk, this.st.run, this.time);
+    if (Math.abs(this.glance) > .001) {
+      twistSpine(b, this.lib, this.glance);
+      if (b.look && Math.abs(look) > 1.7) {
+        const yaw = d.face + Math.sign(look) * 1.35;
+        b.look.set(d.x + Math.sin(yaw) * 2, b.look.y, d.z + Math.cos(yaw) * 2);
+      }
+    }
+    this.lib.sample('polearm-idle', .38, b.pose, 1, true, FINGERS ??= fingerMask(this.lib));
+    b.apply(dt, ground);
+    yoke.pose(t, this.gait.ph, this.gait.landed, b, gripOf(this.g));
+  }
   /** 村民與非戰鬥時的主角：act 為生活動作。 */
-  live(d: Drive, act: string, dt: number, ground: GroundFn | null, seatY = 0) { this.broom = this.hands = this.nib = null;
+  live(d: Drive, act: string, dt: number, ground: GroundFn | null, seatY = 0) { this.hands = this.nib = null;
     this.time += dt; this.kt += dt; this.place(d); const L = this.lib, P = this.body.pose, A = ACTS[act] ?? (act[0] === '@' ? { c: act.slice(1) } : ACTS.idle!), mv = Math.hypot(d.vx, d.vz) > 0.1; this.wantArmed = act === 'guard' || !!A.drawn; if (this.sword) { this.armed = this.wantArmed ? 1 : 0; this.showSword(); const sh = this.held.get('sheath'), hip = this.held.get('hip'), off = act !== 'carve'; if (sh) sh.visible = off; if (hip && !off) hip.visible = false; } this.body.talk += ((this.talking ? 1 : 0) - this.body.talk) * Math.min(1, dt * 6);
     // 石敢回家後改拿石錘。交談時也讓出右手，不讓持刀姿勢跟著手勢穿過肩背。
     if (this.id === 'shigan') {
@@ -154,9 +174,33 @@ export class Human {
       if (dao) dao.visible = act === 'guard' && !this.talking;
     }
     const pl = this.held.get('pole'); if (pl) pl.visible = mv; const tool = this.held.get('tool'); if ((tool?.userData.n ?? '') !== (mv ? '' : A.held ?? '')) { if (!mv && A.held) { const t = A.hand === 'two' ? new THREE.Matrix4().makeRotationZ(Math.PI) : undefined, o = this.hand(A.held, A.hand === 'l' ? 'l' : 'r', 'tool', t); if (o) o.userData.n = A.held; } else this.attach('tool', null, 'hand_r', null); }
+    this.station?.clear();
+    if (!mv && TASK.has(act)) {
+      const b = this.body;
+      this.go('station-' + act, .28);
+      L.sample(A.c, act === 'wash' ? L.dur(A.c) * (.49 + .039 * Math.sin(this.time * 2.88)) : this.time, P);
+      if (act === 'sweep') {
+        const angle = this.time * 2;
+        twistSpine(b, L, -.26 * Math.sin(angle - .35 * Math.sin(angle)));
+      }
+      this.inPlace(.10);
+      if (A.seat) { P.p[0] = L.rest.p[0]!; P.p[1] = L.rest.p[1]!; P.p[2]! += seatY / b.ps; }
+      b.plant = act === 'wash' ? 1 : 0;
+      b.footIK = !A.seat && !b.plant; b.turn = false; b.reach = null;
+      b.cm.sit.value += ((A.seat ? 1 : 0) - b.cm.sit.value) * Math.min(1, dt * 7);
+      this.station ??= new Workshop(b, this.cl.held);
+      this.station.arrange(act, this.time, this.id, dt, this.elbow);
+      b.apply(dt, ground);
+      this.station.apply(gripOf(this.g));
+      return;
+    }
     if (act === 'carve' && !this.key) this.body.leanF = 0.31; // 過場第一格就坐定，手才夠得到石面。
-    if (mv || !A.c) { this.go('walk' + (mv ? 1 : 0), 0.28); this.gait.write(this.body, L, d, dt, this.talking && !mv ? this.st.talk : this.st.idle, this.st.walk, this.st.run, this.time); twistLegs(this.body, L, this.gait.twist); } else { this.go('act' + act + (this.talking && !A.seat ? 't' : ''), 0.35); const c = this.talking ? (A.seat ? 'sitting-talking' : act === 'guard' || act === 'kneel' ? A.c : this.st.talk) : A.c; const wk = this.talking ? undefined : WORK[act]; if (act[0] === '@') { /* 擺拍用：@動作名:比例，把任一動作定在某一格 */ const [n, t] = act.slice(1).split(':'); L.sample(n!, Number(t) * L.dur(n!), P, 1, false); } else if (wk) { L.sample(this.st.idle, this.time, P); const [r, l, tw] = wk(this.time * 1.6), k = this.body.height / 1.7; twistSpine(this.body, L, tw); this.hands = { r: this.local(d, r, k), l: this.local(d, l, k) }; } else if (c === 'polearm-idle') { L.sample(this.st.idle, this.time, P); L.sample(c, this.time, P, 1, true, UPPER!); const w = this.time * 2.0; const sw = Math.sin(w - 0.35 * Math.sin(w)), at = (r: number, y: number, f: number) => this.local(d, [r, y, f]); twistSpine(this.body, L, -0.26 * sw); const tip = at(0.10 + 0.40 * sw, 0.03 + 0.05 * Math.max(0, Math.cos(w)) ** 3, 0.96), ax = at(0.05 - 0.08 * sw, 1.10, 0.40).sub(tip).normalize(); this.broom = { tip, ax, r: 0.92, o: 0.97, l: tip.clone().addScaledVector(ax, 1.26) }; } else if (act === 'stir') { /* 攪鍋：勺頭在鍋裡慢慢畫圈，左手扶著灶沿 */ L.sample(this.st.idle, this.time, P); const w = this.time * 1.7, at = (r: number, y: number, f: number) => this.local(d, [r, y, f]), tip = at(0.03 + 0.10 * Math.cos(w), 0.90, 0.80 + 0.08 * Math.sin(w)), ax = at(0.15 + 0.03 * Math.cos(w - 0.4), 1.22, 0.44 + 0.03 * Math.sin(w - 0.4)).sub(tip).normalize(); twistSpine(this.body, L, 0.05 * Math.cos(w)); this.broom = { tip, ax, r: 0.46, o: 0.46, l: at(-0.24, 0.90, 0.46) }; } else if (c === 'fixing-kneeling') { const q = L.dur(c), u = (this.time / (q * 0.44)) % 2; L.sample(c, q * (0.28 + 0.44 * (u < 1 ? u : 2 - u)), P); /* 這段動作頭尾會站起來，只在跪著的中段來回 */ } else if (act === 'carve') { /* 坐著刻石：左手扶住石頂，右手執鑿，一下一下往下劃 */ L.sample(c, this.time, P); const w = (this.time * 0.9) % 1, st = w < 0.7 ? w / 0.7 : (1 - w) / 0.3; L.sample('hammering', 0.4, P, 1, true, GRIP ??= Float32Array.from(L.bones, b => (/(thumb|index|middle|ring|pinky).*_r$/.test(b.n) ? 1 : 0))); this.nib = this.local(d, [0.05 - 0.02 * st, 0.47 - 0.07 * st, 0.655 + 0.01 * st]); this.hands = { r: this.local(d, [0.04, 0.60 - 0.07 * st - 0.008 * Math.sin(w * 25), 0.50]), l: this.local(d, [-0.03, 0.80, 0.66]) }; } else L.sample(c, this.time * (A.rate ?? 1), P); this.inPlace(0.25); } if (this.talking) L.sample('idle-a', this.time, P, 0.82, true, FINGERS ??= fingerMask(L)); /* 說話的手勢只用手臂，手指維持自然微彎 */ this.body.leanF += ((!mv && !this.talking ? (act === 'sweep' ? 0.40 : act in WORK || act === 'stir' ? 0.24 : 0) : 0) - this.body.leanF) * Math.min(1, dt * 5);
-    this.body.plant = !mv && /kneel|crouch/.test(act) ? 1 : 0; this.body.leanF += ((act === 'carve' ? 0.6 : 0) - this.body.leanF) * Math.min(1, dt * 5); this.body.footIK = (!A.seat && !this.body.plant && act !== 'rest') || mv; this.body.cm.sit.value += ((A.seat && !mv ? 1 : 0) - this.body.cm.sit.value) * Math.min(1, dt * 7); if (A.seat && !mv) { P.p[0] = L.rest.p[0]!; P.p[1] = L.rest.p[1]!; P.p[2] = P.p[2]! + seatY / this.body.ps; } const B = this.broom, tl = this.held.get('tool'); this.body.reach = B && tl ? { r: B.tip.clone().addScaledVector(B.ax, B.r), l: B.l } : this.hands; this.body.turn = !A.seat && !this.hands && !B && !!ground; this.body.apply(dt, ground); if (B && tl) { const M = new THREE.Matrix4().makeRotationFromQuaternion(tq.setFromUnitVectors(UP, B.ax)).setPosition(tv.copy(B.tip).addScaledVector(B.ax, B.o)); M.premultiply(tl.parent!.matrixWorld.clone().invert()).decompose(tl.position, tl.quaternion, tl.scale); } if (tl && act === 'hammer') tl.visible = !this.talking; if (tl?.visible && (this.nib || act === 'hammer')) this.toolGrip(tl, this.nib); this.track();
+    if (mv || !A.c) { this.go('walk' + (mv ? 1 : 0), 0.28); this.gait.write(this.body, L, d, dt, this.talking && !mv ? this.st.talk : this.st.idle, this.st.walk, this.st.run, this.time); twistLegs(this.body, L, this.gait.twist); } else { this.go('act' + act + (this.talking && !A.seat ? 't' : ''), 0.35); const c = this.talking ? (A.seat ? 'sitting-talking' : act === 'guard' || act === 'kneel' ? A.c : this.st.talk) : A.c; if (act[0] === '@') { /* 擺拍用：@動作名:比例，把任一動作定在某一格 */ const [n, t] = act.slice(1).split(':'); L.sample(n!, Number(t) * L.dur(n!), P, 1, false); } else if (c === 'fixing-kneeling') { const q = L.dur(c), u = (this.time / (q * 0.44)) % 2; L.sample(c, q * (0.28 + 0.44 * (u < 1 ? u : 2 - u)), P); /* 這段動作頭尾會站起來，只在跪著的中段來回 */ } else if (act === 'carve') { /* 坐著刻石：左手扶住石頂，右手執鑿，一下一下往下劃 */ L.sample(c, this.time, P); const w = (this.time * 0.9) % 1, st = w < 0.7 ? w / 0.7 : (1 - w) / 0.3; L.sample('hammering', 0.4, P, 1, true, GRIP ??= Float32Array.from(L.bones, b => (/(thumb|index|middle|ring|pinky).*_r$/.test(b.n) ? 1 : 0))); this.nib = this.local(d, [0.05 - 0.02 * st, 0.47 - 0.07 * st, 0.655 + 0.01 * st]); this.hands = { r: this.local(d, [0.04, 0.60 - 0.07 * st - 0.008 * Math.sin(w * 25), 0.50]), l: this.local(d, [-0.03, 0.80, 0.66]) }; } else L.sample(c, this.time * (A.rate ?? 1), P); this.inPlace(0.25); } if (this.talking) L.sample('idle-a', this.time, P, 0.82, true, FINGERS ??= fingerMask(L)); /* 說話的手勢只用手臂，手指維持自然微彎 */
+    this.body.plant = !mv && /kneel|crouch/.test(act) ? 1 : 0; this.body.leanF += ((act === 'carve' ? 0.31 : 0) - this.body.leanF) * Math.min(1, dt * 5); this.body.footIK = (!A.seat && !this.body.plant && act !== 'rest') || mv; this.body.cm.sit.value += ((A.seat && !mv ? 1 : 0) - this.body.cm.sit.value) * Math.min(1, dt * 7); if (A.seat && !mv) { P.p[0] = L.rest.p[0]!; P.p[1] = L.rest.p[1]!; P.p[2] = P.p[2]! + seatY / this.body.ps; } const tl = this.held.get('tool');
+    this.body.reach = this.hands;
+    this.body.turn = !A.seat && !this.hands && !!ground;
+    this.body.apply(dt, ground);
+    if (tl && act === 'hammer') tl.visible = !this.talking; if (tl?.visible && (this.nib || act === 'hammer')) this.toolGrip(tl, this.nib); this.track();
   }
   /** 量動作當下的握孔。石錘隨腕擺動，刻字時則要轉腕，讓鑿尖落在指定位置。 */
   private toolGrip(tool: THREE.Object3D, tip: THREE.Vector3 | null) {
@@ -216,7 +260,6 @@ export class Human {
   private local(d: Drive, [r, y, f]: readonly [number, number, number], k = 1) { const s = Math.sin(d.face), c = Math.cos(d.face); return new THREE.Vector3(d.x + (s * f - c * r) * k, d.y + y * k, d.z + (s * r + c * f) * k); }
   private nib: THREE.Vector3 | null = null;
   private hands: { l: THREE.Vector3; r: THREE.Vector3 } | null = null;
-  /** 長柄工具：前端位置、柄的方向，右手與模型原點離前端多遠，左手放哪。 */ private broom: { tip: THREE.Vector3; ax: THREE.Vector3; r: number; o: number; l: THREE.Vector3 } | null = null;
   private track() { const h = this.held.get('hand'); if (h && (this.sword || this.bladeLen)) { const L = this.sword ? SWORDS[this.sword]!.len : this.bladeLen; h.updateWorldMatrix(true, false); this.swordBase.set(0, 0.2, 0).applyMatrix4(h.matrixWorld); this.swordTip.set(0, 0.085 + L, 0).applyMatrix4(h.matrixWorld); } }
   head(out: THREE.Vector3) { return out.setFromMatrixPosition(this.body.by.get('head')!.matrixWorld); }
   dispose() { this.body.dispose(); }

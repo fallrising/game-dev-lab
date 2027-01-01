@@ -11,9 +11,9 @@ innkeeper:
     - { text: 客官，裡邊坐。 }
   schedule:
     - { at: '05:30', place: inn_front, act: sweep }
-    - { at: '07:00', place: inn1__counter, act: idle }
+    - { at: '07:00', place: inn1__counter, act: wipe }
     - { at: '12:00', place: inn1__seat_n, act: sit }
-    - { at: '13:00', place: inn1__counter, act: idle }
+    - { at: '13:00', place: inn1__counter, act: wipe }
     - { at: '23:00', place: inn1__seat_n, act: sit }
 peddler:
   name: 唐七
@@ -26,9 +26,9 @@ peddler:
     - { when: { time: ['17:00', '20:00'] }, text: 收攤價，收攤價。 }
     - { text: 貨郎唐七，行走四方！ }
   schedule:
-    - { at: '05:00', place: stall_side, act: idle }
+    - { at: '05:00', place: stall_side, act: sell }
     - { at: '12:00', place: inn1__seat_e, act: sit }
-    - { at: '13:00', place: stall_side, act: talk }
+    - { at: '13:00', place: stall_side, act: sell }
     - { at: '19:30', place: inn1__seat_e, act: sit }
   rain: { place: inn1__seat_e, act: sit }
 fubo:
@@ -41,10 +41,10 @@ fubo:
     - { text: 油鹽醬醋、針頭線腦。 }
   schedule:
     - { at: '06:00', place: shop_front, act: sweep }
-    - { at: '07:30', place: grocery__counter, act: idle }
+    - { at: '07:30', place: grocery__counter, act: sell }
     - { at: '17:30', place: bench_e, act: sit }
-    - { at: '19:30', place: grocery__counter, act: idle }
-  rain: { place: grocery__counter, act: idle }
+    - { at: '19:30', place: grocery__counter, act: sell }
+  rain: { place: grocery__counter, act: sell }
 doctor:
   name: 沈大夫
   title: 沈留白
@@ -55,9 +55,9 @@ doctor:
     - { when: { raining: true }, text: 濕氣重，記得喝薑湯。 }
     - { text: 望聞問切，先伸手。 }
   schedule:
-    - { at: '06:30', place: clinic__desk, act: idle }
+    - { at: '06:30', place: clinic__desk, act: study }
     - { at: '16:00', place: wang__bed_side, act: talk }
-    - { at: '17:30', place: clinic__desk, act: idle }
+    - { at: '17:30', place: clinic__desk, act: study }
 girl:
   name: 阿蘅
   title: 藥堂姑娘
@@ -128,9 +128,9 @@ scholar:
     - { when: { time: ['19:15', '23:00'] }, text: 噓。你聽，劍聲。 }
     - { text: 書生柳遲，求半句詩。 }
   schedule:
-    - { at: '06:30', place: bn, act: read }
+    - { at: '06:30', place: bn, act: study }
     - { at: '10:00', place: chess_b, act: read }
-    - { at: '15:00', place: inn_front, act: read }
+    - { at: '15:00', place: inn_front, act: study }
     - { at: '18:00', place: inn2__desk, act: read }
   rain: { place: inn1__seat_e2, act: sit }
 water:
@@ -142,11 +142,11 @@ water:
     - { when: { raining: true }, text: 柳樹那頭又響了，你聽見沒有？ }
     - { text: 橋面晨露滑，慢些走。 }
   schedule:
-    - { at: '05:00', place: well_side, act: work }
+    - { at: '05:00', place: well_side, act: haul }
     - { at: '07:00', place: wash, act: work }
-    - { at: '10:00', place: well_side, act: work }
+    - { at: '10:00', place: well_side, act: haul }
     - { at: '13:00', place: wang_yard, act: talk }
-    - { at: '16:00', place: well_side, act: work }
+    - { at: '16:00', place: well_side, act: haul }
     - { at: '18:30', place: inn1__hearth, act: talk }
     - { at: '21:00', place: wang__mid, act: idle }
   rain: { place: under_eaves, act: idle }
@@ -161,7 +161,7 @@ chess:
     - { when: &dawn { and: [{ quest: main, stage: arrive }, { time: ['05:00', '07:00'] }] }, must: true, text: 找掌櫃？在客棧門口掃地呢。 } # 掌櫃七點才進櫃台，先進門的人要知道去哪找
     - { text: 落子如登山。 }
   schedule:
-    - { at: '06:00', place: chess_a, act: sit }
+    - { at: '06:00', place: chess_a, act: chess }
     - { at: '19:00', place: inn1__seat_w2, act: sit }
   rain: { place: inn1__seat_w2, act: sit }
 douzi:
@@ -193,7 +193,7 @@ farmer:
   schedule:
     - { at: '05:00', place: tea2, act: work }
     - { at: '11:30', place: farmer__table, act: sit }
-    - { at: '13:30', place: tea3, act: work }
+    - { at: '13:30', place: tea3, act: plant }
     - { at: '18:00', place: farmer__table, act: sit }
   rain: { place: farmer__table, act: sit }
 gu:

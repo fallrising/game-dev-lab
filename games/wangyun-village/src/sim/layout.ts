@@ -14,7 +14,7 @@ export interface Stone { x: number; z: number; i: number; s: number; rot: number
 
 /** 道具腳印：[寬, 深] 為方形、[半徑] 為圓形；沒列出的不擋路。 */
 export const FOOTPRINT: Record<string, [number, number] | [number]> = {
-  well: [1.15], old_tree: [1.85], paifang_post: [0.35], stone_lantern: [0.38], stone_table: [0.62], stone_stool: [0.24],
+  well: [1.15], water_crock: [.21], old_tree: [1.85], paifang_post: [0.35], stone_lantern: [0.38], stone_table: [0.62], stone_stool: [0.24],
   stall: [2.6, 1.3], dummy: [0.35], woodpile: [1.8, 0.7], jar: [0.42], jars: [1.3, 0.7], rack: [2.2, 0.5], fence: [2, 0.16], prayer_rail: [2, 0.2],
   anvil: [0.5], forge: [1.9, 1.5], grindstone: [0.55], bench: [1.6, 0.45], stone_bench: [1.35, 0.46], notice: [1.5, 0.3], stele: [1.5, 0.6],
   counter: [3.2, 0.8], table: [1.5, 1.5], table_s: [1.1, 0.8], stool: [0.26], shelf: [2.2, 0.55], shelf_tall: [1.8, 0.6], cabinet: [2.4, 0.6], herb_cabinet: [3.0, 0.6], bed: [1.5, 2.3],
@@ -44,7 +44,7 @@ export const SPRING: Stone[] = Array.from({ length: 6 }, (_, i) => { const a = -
 /** 巨劍插著的亂石堆。 */
 export const GIANT: Stone[] = Array.from({ length: 7 }, (_, i) => ({ x: Math.sin(i * 0.9) * 1.5, z: Math.cos(i * 0.9) * 0.9, i, s: 1.9 - 0.12 * i, rot: i * 0.9, sink: 0.12 }));
 const TALL = new Set(['jar_rack', 'cabinet', 'shelf_tall', 'herb_cabinet', 'screen', 'paifang_post', 'stele', 'tent', 'notice', 'old_tree', 'pillar', 'loom', 'stairs', 'sword_giant', 'forge', 'mason_shed', 'derrick', 'paifang_stone']);
-const MID: Record<string, number> = { rack: 1.65, weapon_rack: 1.65, stone_lantern: 1.6, shelf: 1.6, stove: 1.5, boat: 0.6, lion: 1.65, lion_cat: 0.5, lion_row: 0.55, work_lion: 0.82, cutstone: 1.1, stone_bench_w: 0.76 };
+const MID: Record<string, number> = { water_crock: .35, rack: 1.65, weapon_rack: 1.65, stone_lantern: 1.6, shelf: 1.6, stove: 1.5, boat: 0.6, lion: 1.65, lion_cat: 0.5, lion_row: 0.55, work_lion: 0.82, cutstone: 1.1, stone_bench_w: 0.76 };
 /** 亭子四柱離中心的距離。 */
 export const PAVILION = 1.75;
 

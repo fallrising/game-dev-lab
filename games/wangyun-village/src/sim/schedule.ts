@@ -5,7 +5,7 @@ import type { GameState } from './state.ts';
 import { advance, DAY, isRaining, rainWindow, dayOf, secondsBetween, timeOfDay, toMin } from './clock.ts';
 import { evalCondition } from './dsl.ts';
 
-export interface NpcPose { zone: string; x: number; z: number; face: number; act: string; moving: boolean; place: string }
+export interface NpcPose { zone: string; x: number; z: number; face: number; act: string; moving: boolean; place: string; waterTime?: number }
 
 /** 'zone:place' 或同區簡寫 'place'（預設 village）。 */
 const split = (p: string): [string, string] => { const i = p.indexOf('__'); return i < 0 ? ['village', p] : [p.slice(0, i), p.slice(i + 2)]; };
@@ -90,6 +90,21 @@ export function tripsOf(data: GameData, id: string, day: number): Trip[] {
   m.set(key, out); return out;
 }
 
+// 井與攤前花缸，單趟 3.6 米，腳程沿用村民資料。收工前只接來得及走完的一趟。
+// 時間由世界時鐘還原，對話時停在原格，不依賴上一個畫面或存檔新增欄位。
+export const WATER_PERIOD = 25;
+function waterRun(p: NpcPose, speed: number, elapsed: number, remaining: number): NpcPose {
+  const t = elapsed % WATER_PERIOD;
+  if (remaining + t < WATER_PERIOD) return { ...p, act: 'idle' };
+  p.waterTime = t;
+  const stride = (start: number, len: number) => Math.max(0, Math.min(len, (t - start) * speed));
+  p.z += stride(11, .6) + stride(12.5, 3) - stride(20.4, 3.6);
+  p.moving = (t >= 11 && t < 11.5) || (t >= 12.5 && t < 15) || (t >= 20.4 && t < 23.4);
+  const turn = (s: number) => { const k = Math.min(1, Math.max(0, t - s)); return k * k * (3 - 2 * k); };
+  p.face = Math.PI * (1 - turn(11.5) + turn(19.4));
+  return p;
+}
+
 export function npcPose(data: GameData, npcId: string, s: GameState, clock = s.clock): NpcPose | null {
   const npc = data.npcs[npcId]!;
   if (!evalCondition(npc.when, s)) return null;
@@ -102,7 +117,13 @@ export function npcPose(data: GameData, npcId: string, s: GameState, clock = s.c
   if (forced) return at(forced.place, forced.act);
   const list = tripsOf(data, npcId, dayOf(clock));
   let i = list.length - 1; while (i > 0 && list[i]!.start > clock) i--;
-  const cur = list[i]!; if (clock >= cur.end) return at(cur.to, cur.act);
+  const cur = list[i]!;
+  if (clock >= cur.end) {
+    const p = at(cur.to, cur.act);
+    return cur.act === 'haul' && npcId === 'water'
+      ? waterRun(p, npc.speed, secondsBetween(cur.end, clock), secondsBetween(clock, list[i + 1]?.start ?? clock + DAY))
+      : p;
+  }
   let d = secondsBetween(cur.start, clock) * npc.speed; // speed 是公尺／真實秒
   for (const l of cur.legs) {
     if (d < l.len) return { zone: l.zone, ...along(findPath(l.zone, data.zones[l.zone]!, l.a, l.b).pts, d), act: 'walk', moving: true, place: cur.to };

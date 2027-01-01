@@ -40,8 +40,8 @@ places:
   bs: { pos: [2.28, 24.0], face: 0 }
   f1: { pos: [8, 24.8] }
   tea1: { pos: [-3, 25.0], face: 0 }
-  tea2: { pos: [-8.6, 27.9], face: 0.4 }
-  tea3: { pos: [-1.5, 31.2], face: -0.5 }
+  tea2: { pos: [-8.6, 28.45], face: 0.25 }
+  tea3: { pos: [-1.5, 32.38], face: -1.54 }
   p1: { pos: [31, 4.6] }
   pier: { pos: [31, 14.4], face: 0 }
   tr1: { pos: [-22.2, -4.5] }
@@ -54,8 +54,8 @@ places:
   door_wang: { pos: [-10, 4.9], face: 3.14 }
   door_farmer: { pos: [13.1, 29], face: -1.571 }
   door_shrine: { pos: [0.95, -19.15], face: 0 }
-  well_side: { pos: [3.2, -1.5], face: 3.0 }
-  chess_a: { pos: [-7.0, -1.65], face: 1.571, seat: true }
+  well_side: { pos: [3.6, -1.7], face: 3.14159265 }
+  chess_a: { pos: [-6.84, -1.65], face: 1.571, seat: true }
   chess_b: { pos: [-4.8, -1.65], face: -1.6, seat: true }
   stall_side: { pos: [6.6, 4.5], face: -2.5 }
   stall_front: { pos: [4.4, 2.7], face: 0.7 }
@@ -158,8 +158,10 @@ layout:
     - { k: bamboo_pole, x: 9.8, z: -2.0, h: 4.4 }
     - { k: bamboo_pole, x: -8.0, z: 3.6, h: 4.4 }
     - { k: well, x: 3.6, z: -3.2 }
+    - { k: water_crock, x: 3.08, z: 2.59 }
+    - { k: water_crock, x: 4.00, z: 2.55 }
     - { k: stone_table, x: -5.9, z: -1.65 } # 東邊的石凳離老樹至少一公尺，大路上直直走過來才不會卡在中間
-    - { k: stone_stool, x: -7.0, z: -1.65 }
+    - { k: stone_stool, x: -6.84, z: -1.65 }
     - { k: stone_stool, x: -4.8, z: -1.65 }
     - { k: stall, x: 5.6, z: 3.9, rot: -2.4 }
     - { k: paifang, x: 30, z: 0.15, rot: 1.5708 }
