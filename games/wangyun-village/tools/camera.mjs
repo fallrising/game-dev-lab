@@ -8,9 +8,9 @@ import { mkdirSync } from 'node:fs';
 import { open, serve, stage } from './browser.mjs';
 
 const av = process.argv.slice(2), opt = (k, d) => { const i = av.indexOf('--' + k); return i < 0 ? d : av[i + 1]; };
-const edges = av.includes('--edges'), props = av.includes('--props');
+const revisit = av.includes('--revisit'), edges = av.includes('--edges') || revisit, props = av.includes('--props');
 // 從全量掃描抽出的貼邊情境。方向編號與預設的八向掃描一致。
-const trouble = {
+const trouble = revisit ? { village: [[-19, 11.75, 0, 1]] } : {
   village: [[-47.25, -35.25, 5, 6, 7], [-44.25, -40.75, 4, 5, 6], [-39.75, -39.5, 4, 5]],
   mason: [[13.25, 7.25, 4, 5, 6, 7], [-5.5, 8, 4, 5, 6, 7], [-16.75, -12.25, 2, 3], [-12.5, -10.75, 3, 4, 5], [11.5, -11.5, 3, 4, 5]],
   inn1: [[-4.5, -4, 0, 1, 2, 3, 4, 5, 6, 7]],
@@ -96,7 +96,7 @@ for (const z of ZONES) {
       const pass = q.all >= 30 && q.see >= 0.5;
       console.log(`${name[z]} (${x}, ${zz}) ${i} 露出 ${(q.see * 100).toFixed(0)}%（原始人形 ${q.all} 像素）`);
       if (!pass) bad++;
-      if (shots && (!pass || i === 6)) await S.shot(`${shots}/${z}_${x}_${zz}_${i}.png`, 1);
+      if (shots && (revisit || !pass || i === 6)) await S.shot(`${shots}/${z}_${x}_${zz}_${i}.png`, 1);
       all.push(q);
     }
     // 輸出一般跟拍作人工比對，讓進區字幕退完才拍照，拍完恢復掃描時辰。

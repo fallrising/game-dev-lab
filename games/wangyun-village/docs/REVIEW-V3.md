@@ -6,7 +6,7 @@
 
 ## 從村口到客棧
 
-[原版客棧短片](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/inn-v2.mp4)。下表為遊戲建置版保留介面的同機位影像，每張 960 × 540。[巡場腳本](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tools/survey-v3.mjs)使用中畫質，固定出生點、偏航、時辰和步數。草葉、粒子、人物閒置相位有隨機差異。兩輪對照分別取自 main 與 V3 開發中版本，因而能看到其後再修的握姿、井架或髮際。沒有補畫或替換遊戲內容。
+[原版客棧短片](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/inn-v2.mp4)與[V3 同機位客棧短片](https://github.com/fallrising/game-dev-lab/raw/refs/heads/task/wangyun-art-audio-v3/games/wangyun-village/docs/media/inn-v3.mp4)都以 1280 × 720、每秒 8 格記錄走向顧長亭的四秒，兩段都無聲。下表為遊戲建置版保留介面的同機位影像，每張 960 × 540。[巡場腳本](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tools/survey-v3.mjs)使用中畫質，固定出生點、偏航、時辰和步數。草葉、粒子、人物閒置相位有隨機差異。兩輪對照分別取自 main 與 V3 開發中版本，因而能看到其後再修的握姿、井架或髮際。沒有補畫或替換遊戲內容。
 
 | 清晨七點零五分 | 同機位 | 觀察 |
 |---|---|---|
@@ -43,6 +43,17 @@
 - **貨架接縫**　掌櫃近景發現小亮孔。原本[倒角盒](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/src/render/kit.ts)六面及十二條邊沒有封八個三角角點。補齊角面並加網格回歸。未靠泛光或遮罩遮蓋。
 - **地面與景深**　[鋪地](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/src/render/ground.ts)按位置加入石面磨損、泥色、輪跡與濕痕，降低大面積重複。保留既有貼圖、法線和畫質檔位。人物清晰度另從臉佔畫面比例與焦面處理。
 - **傳輸**　舊版原始回應已有 25.46 MB。[建置](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tools/pack-models.ts)對角色、植被及石材模型加一層無損 DEFLATE，[載入端](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/src/render/assets.ts)解回相同 GLB 再交給原本的解碼器。保留原檔供不支援串流解壓的瀏覽器使用。全程未減少面數、貼圖解析度、場景內容或改動效能門檻。
+
+## 沿河複查
+
+[梅樹枝葉](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/src/render/flora.ts)有一個不同於攤車的問題。在空屋背後站到 (−19, 11.75)，枝葉伸入主角肩側時，視線深度衰減太早結束，多層葉片疊回人身。全區掃描看見失敗後，用 `npm run camera -- --revisit --zones village --shots shots/plum` 固定這兩個方向，高解析度複拍。改以投影後的人形判斷貼身葉片，略加大枝條交叉檢查餘裕，不動樹木位置和數量。
+
+| 偏航 | 返修前人形 | 返修後人形 |
+|---|---|---|
+| 0.20 | [27%](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/plum/first-0.png) | [77%](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/plum/second-0.png) |
+| 0.99 | [8%](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/plum/first-1.png) | [72%](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/docs/img/v3/plum/second-1.png) |
+
+[碰撞稽核](https://github.com/fallrising/game-dev-lab/blob/task/wangyun-art-audio-v3/games/wangyun-village/tools/walls.mjs)原先假設望雲村先跑，載入順序改變後會在石匠村等待回村。現在每區明確進場。測量間距、角色半徑、聚類條件和結果門檻未變。兩村邊界總長 2,308 公尺，望雲村列出 0.5 米、石匠村 0.3 米疑似隱形牆。兩者均無連成 0.5 米的單段。最大重疊候選分別為 (45.8, 23.5) 0.75 平方米和 (−4.4, 7.4) 0.13 平方米。網格的膝胸高度投影會涵蓋外伸枝葉、支架或突出物。須逐點走查才能區分可接受的外伸和實際可穿入的實心物。
 
 ## 其他巡查界線
 

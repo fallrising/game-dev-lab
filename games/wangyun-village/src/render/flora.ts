@@ -15,11 +15,15 @@ const WINDV = (k: string) => `{ vec4 o_=vec4(transformed,1.);\n#ifdef USE_INSTAN
 /** 鏡頭到主角之間、以及貼近鏡頭的枝葉以網點溶掉，不擋視線。 */
 const FADE = /* glsl */`if(uHero.y>-50.){
   vec3 e=cameraPosition, s=uHero+vec3(0.,1.05,0.)-e;
-  float t=clamp(dot(vW-e,s)/max(.001,dot(s,s)),0.,1.);
+  float along=dot(vW-e,s)/max(.001,dot(s,s)), t=clamp(along,0.,1.);
+  // 枝條會伸到人的肩側。逐像素投影到人身，不讓貼身的多層花葉因深度衰減重新合攏。
+  vec3 silhouette=(vW-e-s*along)/max(.18,along);
+  silhouette.y-=clamp(silhouette.y,-.69,.51);
+  float body=(1.-smoothstep(.30,.53,length(silhouette)))*(1.-smoothstep(1.,1.035,along));
   // 草坡上葉叢可能比人還高。往下多讓到膝蓋，越過主角後的草和樹仍保持完整。
   vec3 o=vW-(e+s*t); o.y*=o.y<0.?.66:1.;
   float r=mix(1.5,.95,t), f=(1.-smoothstep(r*.56,r,length(o)))*(1.-smoothstep(.93,1.,t));
-  f=max(f,1.-smoothstep(.9,2.1,length(vW-e)));
+  f=max(f,max(body,1.-smoothstep(.9,2.1,length(vW-e))));
   // 無 MSAA 時透明度不會減少覆蓋的像素。完全擋住的部分必須確實丟棄。
   float g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   if(f>.5+.49*g) discard;
@@ -92,7 +96,7 @@ export class Flora {
   veil(eye: THREE.Vector3, hero: THREE.Vector3, dt: number, on: boolean) {
     const dirty = new Set<Pool>(), k = Math.min(1, dt * 7), kIn = Math.min(1, dt * 20); /* 淡掉要快（流光時鏡頭一格就甩出半公尺），長回來可以慢 */ VA.copy(hero); VA.y += 1.05; VB.copy(VA).sub(eye); const L = Math.max(0.01, VB.lengthSq());
     for (const t of this.boles) {
-      let to = 0; if (on && Math.hypot(t.x - eye.x, t.z - eye.z) < 11) for (const q of spineOf(this.sp[t.sp]!.trunk!)) { VC.set(q.x, q.y, q.z).applyMatrix4(t.m).sub(eye); const r = q.r * t.s, u = Math.max(0, VC.dot(VB) / L); if (VC.length() - r < 0.8 || (u < 0.94 && VC.addScaledVector(VB, -u).length() - r < 0.36)) { to = 1; break; } }
+      let to = 0; if (on && Math.hypot(t.x - eye.x, t.z - eye.z) < 11) for (const q of spineOf(this.sp[t.sp]!.trunk!)) { VC.set(q.x, q.y, q.z).applyMatrix4(t.m).sub(eye); const r = q.r * t.s, u = Math.max(0, VC.dot(VB) / L); if (VC.length() - r < 0.8 || (u < 1.02 && VC.addScaledVector(VB, -u).length() - r < 0.5)) { to = 1; break; } }
       if (to === t.v) continue; t.v += (to - t.v) * (to > t.v ? kIn : k); if (Math.abs(to - t.v) < 0.01) t.v = to; if (t.at) { t.at.mesh.instanceColor!.setXYZ(t.i, 1 + t.v, 1 + t.v, 1 + t.v); dirty.add(t.at); }
     } for (const p of dirty) p.mesh.instanceColor!.needsUpdate = true;
   }
